@@ -1,0 +1,491 @@
+{
+  "evaluation": "M6 supplied-intent end-to-end",
+  "dataset_intent_count": 40,
+  "intents_run": 40,
+  "task_success_rate": 1.0,
+  "constraint_violation_rate": 0.0,
+  "checks_total": 115,
+  "violations_total": 0,
+  "average_tool_calls_per_intent": 32.02,
+  "latency_p50_seconds": 0.436,
+  "latency_p95_seconds": 0.8209,
+  "estimated_cost_usd_per_intent": 0.0,
+  "cost_basis": "Deterministic local rules; no paid LLM calls.",
+  "mcp_transport": "Authenticated FastMCP Streamable HTTP endpoint exercised through FastAPI TestClient.",
+  "all_eight_mcp_tools_smoke_tested": true,
+  "auth_and_cart_isolation_smoke_tested": true,
+  "results": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "success": true,
+      "checks": 6,
+      "tool_calls": 50,
+      "latency_seconds": 0.5459,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 45,
+      "latency_seconds": 0.6176,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 40,
+      "latency_seconds": 0.4722,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 19,
+      "latency_seconds": 0.4406,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 63,
+      "latency_seconds": 0.7445,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 40,
+      "latency_seconds": 0.8302,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": 4,
+      "tool_calls": 38,
+      "latency_seconds": 0.7286,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 81,
+      "latency_seconds": 0.9288,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 18,
+      "latency_seconds": 0.2688,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 10,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 2,
+      "latency_seconds": 0.0688,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 11,
+      "text": "make it two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 20,
+      "latency_seconds": 0.4847,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 12,
+      "text": "egg fried rice please",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 40,
+      "latency_seconds": 0.5764,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 12,
+      "latency_seconds": 0.2743,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": 4,
+      "tool_calls": 32,
+      "latency_seconds": 0.3806,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 81,
+      "latency_seconds": 0.8209,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 22,
+      "latency_seconds": 0.2899,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 2,
+      "latency_seconds": 0.067,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 20,
+      "latency_seconds": 0.4007,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 38,
+      "latency_seconds": 0.432,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 2,
+      "latency_seconds": 0.0751,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": 4,
+      "tool_calls": 34,
+      "latency_seconds": 0.4916,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 85,
+      "latency_seconds": 0.6476,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 22,
+      "latency_seconds": 0.295,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 2,
+      "latency_seconds": 0.0686,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 19,
+      "latency_seconds": 0.4506,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 26,
+      "text": "egg fried rice please",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 38,
+      "latency_seconds": 0.4521,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 27,
+      "text": "a dessert under 150",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 8,
+      "latency_seconds": 0.1766,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 28,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": 4,
+      "tool_calls": 30,
+      "latency_seconds": 0.4025,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 29,
+      "text": "chicken biryani for two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 85,
+      "latency_seconds": 0.6524,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 30,
+      "text": "jain food, gluten free",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 20,
+      "latency_seconds": 0.2552,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 31,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 2,
+      "latency_seconds": 0.0609,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 32,
+      "text": "make it two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 19,
+      "latency_seconds": 0.3359,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 33,
+      "text": "egg fried rice please",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 38,
+      "latency_seconds": 0.3962,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 34,
+      "text": "a dessert under 150",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 2,
+      "latency_seconds": 0.1013,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 35,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": 4,
+      "tool_calls": 40,
+      "latency_seconds": 0.4524,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 36,
+      "text": "chicken biryani for two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 85,
+      "latency_seconds": 0.6355,
+      "state_changes": [
+        "cart_add",
+        "preview_created",
+        "order_placed"
+      ],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 37,
+      "text": "jain food, gluten free",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 26,
+      "latency_seconds": 0.3151,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 38,
+      "text": "chinese food, I am allergic to soy",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 2,
+      "latency_seconds": 0.0678,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 39,
+      "text": "make it two",
+      "success": true,
+      "checks": 2,
+      "tool_calls": 19,
+      "latency_seconds": 0.4401,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    },
+    {
+      "id": 40,
+      "text": "egg fried rice please",
+      "success": true,
+      "checks": 3,
+      "tool_calls": 40,
+      "latency_seconds": 0.5645,
+      "state_changes": [],
+      "violations": [],
+      "notes": "Authenticated agent + actual MCP HTTP tools; persisted state inspected."
+    }
+  ]
+}
