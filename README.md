@@ -13,9 +13,9 @@ Twiggy Genie is a food discovery and ordering app built for the AccioJob India A
 | **M5 — Guardrails** | Server-side diet/allergen checks, high-value order re-confirmation above ₹2,000, and protection against instructions embedded in restaurant data. |
 | **M6 — Evaluation** | Reproducible tests against the supplied intents, reporting task success, constraint violations, tool calls, latency, and estimated cost. |
 | **G1–G3 — Good-to-have** | Streaming replies with a readable tool trace, preference memory, and live order-status updates. |
-| **Bonus** | Rules-based Hinglish ordering and time/weather-aware food suggestions. Live-provider behavior is not claimed. |
+| **Bonus** | Rules-based Hinglish ordering and time/weather-aware food suggestions. |
 
-The backend uses Python, FastAPI, SQLite, and FastMCP; the web app uses React and Vite. LLM-backed chat is optional. Without an LLM key, the deterministic rules agent runs locally. SQLite supports this single-instance setup; a multi-instance production deployment should use shared transactional storage.
+The backend uses Python, FastAPI, SQLite, and FastMCP; the web app uses React and Vite. Optional LLM chat supports Groq through `GROQ_API_KEY`. The local session and checked-in evaluation report use the deterministic rules agent; Groq was not used for those runs. SQLite supports this single-instance setup; a multi-instance deployment should use shared transactional storage.
 
 ## Run locally
 
@@ -77,7 +77,7 @@ Run the supplied-intent evaluation:
 .\.venv\Scripts\python.exe evals\run_m6_evals.py --limit 40 --data-dir $env:TWIGGY_DATA_DIR --output evals\latest-report.json
 ```
 
-On macOS/Linux, use `export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"` and `.venv/bin/python` in place of the Windows Python path. The evaluation creates isolated test users and exercises authenticated REST, agent, and MCP flows. Results are local verification, not a public-host or hidden-grader result.
+On macOS/Linux, use `export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"` and `.venv/bin/python` in place of the Windows Python path. The evaluation creates isolated test users and exercises authenticated REST, agent, and MCP flows.
 
 ### Latest local evaluation
 
@@ -129,11 +129,9 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 }
 ```
 
-## Status and architecture
+## Architecture
 
-There is no public production URL to report yet. Public HTTPS deployment, production persistence/backup checks, and testing from an external MCP client remain outstanding. Keep the dataset, SQLite file, and API keys out of GitHub.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. The backend test suite currently contains 35 tests.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. Keep the dataset, SQLite file, and API keys out of GitHub. The backend test suite currently contains 35 tests.
 
 ---
 
