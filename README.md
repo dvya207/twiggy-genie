@@ -1,5 +1,12 @@
 # Twiggy Genie
 
+![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React-UI-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-Frontend-646CFF?logo=vite&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white)
+![MCP](https://img.shields.io/badge/Model_Context_Protocol-Tools-7B61A8)
+
 Twiggy Genie is a food discovery and ordering app built for the AccioJob India AI Open Round 2 assignment. Users can order through the web chat or connect an AI assistant to its Model Context Protocol (MCP) server.
 
 ## Assignment requirements
@@ -132,14 +139,5 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 ## Architecture
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. Keep the dataset, SQLite file, and API keys out of GitHub. The backend test suite currently contains 35 tests.
-
----
-
-![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
-![React](https://img.shields.io/badge/React-UI-61DAFB?logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-Frontend-646CFF?logo=vite&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white)
-![MCP](https://img.shields.io/badge/Model_Context_Protocol-Tools-7B61A8)
 
 **Developed by [@dvya207](https://github.com/dvya207)**
