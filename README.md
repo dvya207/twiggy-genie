@@ -2,8 +2,6 @@
 
 Twiggy Genie is a food discovery and ordering app built for the AccioJob India AI Open Round 2 assignment. Users can order through the web chat or connect an AI assistant to its Model Context Protocol (MCP) server.
 
-> **Verification status:** Core requirements and evaluation are verified locally. A public deployment and testing with an external MCP client are not yet verified.
-
 ## Assignment requirements
 
 | Requirement | What Twiggy Genie provides |
