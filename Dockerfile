@@ -16,7 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY dataset.py main.py ./
+COPY dataset.py main.py docker_entrypoint.py ./
 COPY --from=frontend /build/dist ./dist
 RUN groupadd --gid ${APP_GID} twiggy && useradd --uid ${APP_UID} --gid twiggy --no-create-home --home-dir /app twiggy \
     && mkdir -p /var/lib/twiggy /app/data \
@@ -24,5 +24,6 @@ RUN groupadd --gid ${APP_GID} twiggy && useradd --uid ${APP_UID} --gid twiggy --
 USER twiggy
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" || exit 1
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('PORT', '8000') + '/api/health', timeout=3)" || exit 1
+ENTRYPOINT ["python", "/app/docker_entrypoint.py"]
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port \"${PORT:-8000}\" --proxy-headers --forwarded-allow-ips '*'"]
