@@ -1148,6 +1148,11 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
     if not text:
         raise HTTPException(422, "Message text is required")
     lowered = text.casefold()
+    is_hinglish = bool(re.search(
+        r"\b(?:mujhe|chahiye|khaana|khana|mangwani|mangwana|mangwado|batao|bata|karo|karna|kar do|"
+        r"bilkul|haan|nahi|thoda|kam|jaroor|zaroor|namaste|dhanyavaad|shukriya)\b",
+        lowered,
+    ))
     traces: list[dict[str, Any]] = []
     context = get_conversation_context(user["id"])
     user, profile_changes = agent_update_profile(user, text)
@@ -1159,6 +1164,9 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
         return result
 
     def response(reply: str, **extra: Any) -> dict[str, Any]:
+        if is_hinglish:
+            if re.search(r"\b(?:mangwani|mangwana|mangwado|chahiye|batao|karo|khaana|khana)\b", lowered):
+                reply = "Bilkul, " + reply
         return {"reply": reply, "traces": traces, "needs_clarification": False, **extra}
 
     def make_preview() -> dict[str, Any]:
@@ -1180,10 +1188,13 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
         r"(?:yes|yeah|yep|yup|ok(?:ay)?,? yes|"
         r"yes,? (?:please )?(?:place|order|confirm|do it)(?: it| (?:the|my) order)?|"
         r"(?:yes,? )?(?:place|confirm) (?:the |my )?order|place it|confirm it|"
-        r"go ahead(?: and place it)?|do it)[\s!.]*",
+        r"go ahead(?: and place it)?|do it|"
+        r"(?:haan|bilkul|zaroor|jaroor)(?: ji)?(?:,)?(?:\s+(?:place|order|confirm|place karo|order karo|kar do))?(?:\s+(?:the|my)\s+order)?|"
+        r"(?:haan|bilkul|zaroor|jaroor)[\s,]*(?:the|my|yeh)?[\s]*(?:(?:order|place|confirm)\s+(?:kar\s*do|karo))|"
+        r"(?:order|place|confirm)\s+(?:kar\s*do|karo))[\s!.]*",
         lowered,
     ))
-    negative = bool(re.fullmatch(r"(?:no|no thanks|cancel|cancel it|do not place|don't place it|never mind)", lowered))
+    negative = bool(re.fullmatch(r"(?:no|nahi|nahi bhai|nahi ji|no thanks|cancel|cancel it|do not place|don't place it|never mind)", lowered))
     if context.get("pending_confirmation"):
         if negative:
             context.pop("pending_confirmation", None)
@@ -1239,7 +1250,7 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
     # Friendly social chat: greetings, gratitude, small talk, farewells.
     greeting_match = re.fullmatch(
         r"(?:hi+|hey+|hello+|yo|howdy|hiya|namaste|namaskar|greetings|sup|what'?s up|good (?:morning|afternoon|evening|day|night))"
-        r"(?:[\s,!.]*(?:twiggy|there|genie|friend|everyone|guys))?[\s!.,?]*",
+        r"(?:[\s,!.]*(?:twiggy|there|genie|friend|everyone|guys|bhai|ji))?[\s!.,?]*",
         lowered,
     )
     thanks_match = re.fullmatch(
@@ -1367,7 +1378,8 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
             cart=preview, preview=preview,
         )
 
-    if any(word in lowered for word in ("checkout", "review order", "preview order", "place order", "order it", "confirm order")):
+    if any(word in lowered for word in ("checkout", "review order", "preview order", "place order", "order it", "confirm order",
+                                       "preview dikhao", "preview batao", "checkout kar do")):
         try:
             preview = make_preview()
         except HTTPException as exc:
@@ -1427,18 +1439,24 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
         suggestion = suggestion_for_context(user)
         mem = memory
         pick = suggestion.get("suggestion")
-        pieces = [f"It's {suggestion['time']['slot'].replace('_',' ')} ({suggestion['time']['label']}) in {user['city']}, {suggestion['weather']['summary']} at {suggestion['weather']['temperature_c']}°C."]
+        if hinglish_suggest:
+            pieces = [f"Haan ji — {user['city']} mein abhi {suggestion['time']['slot'].replace('_',' ')} ka time hai, mausam {suggestion['weather']['summary']} hai aur {suggestion['weather']['temperature_c']}°C temperature hai."]
+        else:
+            pieces = [f"It's {suggestion['time']['slot'].replace('_',' ')} ({suggestion['time']['label']}) in {user['city']}, {suggestion['weather']['summary']} at {suggestion['weather']['temperature_c']}°C."]
         if mem.get("usual_dish") and mem.get("usual_restaurant"):
             pieces.append(f"Your usual: {mem['usual_dish']['name']} from {mem['usual_restaurant']['name']}.")
         if pick:
-            pieces.append(f"Weather/time pick: {pick['dish']['name']} from {pick['restaurant']['name']} (₹{pick['dish']['price']}, ETA {pick['restaurant']['eta_minutes']} min) — {pick['reason']}.")
+            if hinglish_suggest:
+                pieces.append(f"Aaj ke liye pick: {pick['dish']['name']} from {pick['restaurant']['name']} (₹{pick['dish']['price']}, ETA {pick['restaurant']['eta_minutes']} min) — {pick['reason']}.")
+            else:
+                pieces.append(f"Weather/time pick: {pick['dish']['name']} from {pick['restaurant']['name']} (₹{pick['dish']['price']}, ETA {pick['restaurant']['eta_minutes']} min) — {pick['reason']}.")
             context["last_candidates"] = [pick["dish"]["id"]]
             if mem.get("usual_dish"):
                 # include usual as second option if different
                 if mem["usual_dish"]["id"] != pick["dish"]["id"]:
                     context["last_candidates"].append(mem["usual_dish"]["id"])
             save_conversation_context(user["id"], context)
-            pieces.append("Say 'add the first one' or tell me what you want, and I'll preview before placing.")
+            pieces.append("Pehla wala add karna hai toh batao, main preview dikhaunga." if hinglish_suggest else "Say 'add the first one' or tell me what you want, and I'll preview before placing.")
         else:
             pieces.append("Tell me a cuisine or dish and I'll find a safe option.")
         return response(" ".join(pieces), suggestion=suggestion, memory=mem, needs_clarification=True)
@@ -1508,11 +1526,16 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
     has_current_dish_words = bool(current_dish_terms or current_unknown_terms)
     vague_request = bool(re.search(
         r"\b(?:something nice|something good|anything good|whatever|surprise me|something for me|something tasty|"
-        r"something to eat|i am hungry|i'm hungry)\b", lowered))
+        r"something to eat|i am hungry|i'm hungry|kuch tasty|kuch accha|kuch acha|kya khana|kya khaana)\b", lowered))
     specific_food_hint = bool(re.search(
         r"\b(?:under|below|budget|cheap|veg|vegetarian|jain|chinese|indian|south|north|street|seafood|dessert|biryani)\b",
         lowered))
     if vague_request and not has_current_dish_words and not specific_food_hint:
+        if is_hinglish:
+            return response(
+                "Kuch tasty ke liye mood batao: South Indian, North Indian, Chinese, Street Food, ya Desserts?",
+                needs_clarification=True,
+            )
         return response(
             "Sure — what are you in the mood for: South Indian, North Indian, Chinese, Street Food, or Desserts?",
             needs_clarification=True,
@@ -1520,7 +1543,8 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
 
     food_words = ("find", "search", "recommend", "restaurant", "food", "hungry", "dinner", "lunch", "order", "biryani",
                   "prawn", "chicken", "paneer", "dosa", "rice", "curry", "egg", "noodle", "dessert", "chinese", "spicy",
-                  "want", "craving", "like", "add", "get me", "give me", "bring me")
+                  "want", "craving", "like", "add", "get me", "give me", "bring me",
+                  "mangwani", "mangwana", "mangwado", "chahiye", "khaana", "khana")
     followup_refinement = bool(re.search(
         r"\b(?:under|below|within|max|budget|cheaper|less|more|spicy|milder|veg|vegetarian|vegan|for two|for 2)\b", lowered
     )) or bool(re.search(r"\d", lowered))
@@ -1557,8 +1581,13 @@ def rule_based_agent_message(body: dict[str, Any], user: dict[str, Any]) -> dict
         requested_label = found.get("requested_label") or ""
         descriptions = "; ".join(f"{dish['name']} at {dish['restaurant']['name']} for ₹{dish['price']} (ETA {dish['eta_minutes']} min)" for dish in picks[:3])
         requested_quantity = re.search(r"\b(\d+)\s+(?:[a-z0-9-]+\s+){0,3}(?:paneer|chicken|egg|prawn|biryani|dosa|rice|curry|noodle)\b", lowered)
-        quantity = int(requested_quantity.group(1)) if requested_quantity else (2 if re.search(r"\bfor (?:two|2)\b", lowered) else 1)
-        order_request = any(phrase in lowered for phrase in ("order", "get me", "i want", "i'd like", "i would like", "can i have", "add", "for two", "for 2"))
+        quantity = int(requested_quantity.group(1)) if requested_quantity else (
+            2 if re.search(r"\b(?:for (?:two|2)|do)\b", lowered) else 1
+        )
+        order_request = any(phrase in lowered for phrase in (
+            "order", "get me", "i want", "i'd like", "i would like", "can i have", "add", "for two", "for 2",
+            "mangwani", "mangwana", "mangwado", "chahiye", "la do", "kar do", "karo",
+        ))
 
         def save_candidates() -> None:
             if picks:
@@ -1814,6 +1843,8 @@ DISH_QUERY_STOP_TERMS = {
     "arriving", "deliver", "delivery", "eta", "time", "weather", "rainy", "sunny",
     "they", "them", "their", "bhai", "yaar", "bhaiya", "mujhe", "chahiye", "karo", "karna", "hai",
     "ka", "ki", "ke", "ko", "se", "mein", "ek", "kuch", "accha", "achha", "batao", "bata",
+    "khaana", "khana", "mangwani", "mangwana", "mangwado", "la", "do", "kar", "bilkul",
+    "haan", "nahi", "thoda", "kam", "jaroor", "zaroor", "namaste", "dhanyavaad", "shukriya",
     "also", "too", "extra", "more", "another", "plus", "just", "only", "swap", "replace",
     "instead", "change", "okay", "ok", "sure", "yes", "yeah", "no", "thanks", "thank",
 }
@@ -1858,7 +1889,7 @@ def _dish_query_info(lowered: str, cuisine: str | None, user_city: str) -> tuple
     if mentioned_restaurant:
         stop.update(re.findall(r"[a-z0-9]+", mentioned_restaurant["name"].casefold()))
     # Keep the original token so echoed replies say "mysore masala dosa", not a single word.
-    explicit_veg = bool(re.search(r"\b(?:veg|vegetarian|vegan)\b", lowered))
+    explicit_veg = bool(re.search(r"\b(?:veg|vegetarian|vegan|shakahari|shakahaari)\b", lowered))
     vocab_by_initial: dict[str, list[str]] = {}
     for word in DISH_NAME_VOCAB:
         vocab_by_initial.setdefault(word[0], []).append(word)
@@ -1945,7 +1976,9 @@ def agent_find_dishes(user: dict[str, Any], text: str, traces: list[dict[str, An
                     if c.casefold() in lowered and (c.casefold() != "biryani" or "biryani cuisine" in lowered)), None)
     if not cuisine and re.search(r"\bdessert\b", lowered):
         cuisine = "Desserts"
-    price_match = re.search(r"(?:under|below)\s*(?:₹|rs\.?\s*)?(\d+)", lowered)
+    price_match = re.search(r"(?:under|below|(?:ke\s+andar|se\s+kam))\s*(?:₹|rs\.?\s*)?(\d+)", lowered)
+    if not price_match:
+        price_match = re.search(r"(?:₹|rs\.?\s*)(\d+)\s*(?:ke\s+andar|se\s+kam)", lowered)
     price_max = int(price_match.group(1)) if price_match else context.get("price_max", user.get("budget"))
     eta_match = re.search(r"(?:arrive|arrives|within|in)\s*(?:in\s*)?(\d+)\s*minutes?", lowered)
     max_eta = int(eta_match.group(1)) if eta_match else context.get("max_eta")
