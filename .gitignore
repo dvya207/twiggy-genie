@@ -1,0 +1,53 @@
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Python environments, test/type/lint caches, and coverage output
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies and generated output
+node_modules/
+dist/
+build/
+
+# Local secrets/configuration. Keep only the documented, secret-free template.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+credentials.*
+
+# Original assignment seed data must stay external and read-only.
+data/
+restaurants.json
+restaurants.csv
+dishes.json
+dishes.csv
+intents.json
+
+# Local application state, SQLite databases/WAL files, logs, and temporary files
+instance/
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-*
+*.log
+*.tmp
+tmp/
+temp/
+
+# OS/editor artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

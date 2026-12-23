@@ -1,0 +1,56 @@
+services:
+  twiggy:
+    build:
+      context: .
+      args:
+        APP_UID: ${TWIGGY_UID:-1000}
+        APP_GID: ${TWIGGY_GID:-1000}
+    restart: unless-stopped
+    user: "${TWIGGY_UID:-1000}:${TWIGGY_GID:-1000}"
+    environment:
+      TWIGGY_DATA_DIR: /app/data
+      TWIGGY_DB_PATH: /var/lib/twiggy/twiggy.sqlite3
+      TWIGGY_CORS_ORIGINS: https://${TWIGGY_DOMAIN:?Set TWIGGY_DOMAIN to a DNS name pointing at this host}
+      TWIGGY_MCP_ALLOWED_ORIGINS: https://${TWIGGY_DOMAIN:?Set TWIGGY_DOMAIN to a DNS name pointing at this host}
+    ports:
+      - "127.0.0.1:${TWIGGY_PORT:-8000}:8000"
+    volumes:
+      - ${TWIGGY_DATA_DIR:?Set TWIGGY_DATA_DIR to the original dataset directory}:/app/data:ro
+      - twiggy-state-v2:/var/lib/twiggy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    init: true
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      TWIGGY_DOMAIN: ${TWIGGY_DOMAIN:?Set TWIGGY_DOMAIN to a DNS name pointing at this host}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      twiggy:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    init: true
+
+volumes:
+  twiggy-state-v2:
+  caddy-data:
+  caddy-config:
