@@ -26,7 +26,7 @@ _Updated 2026-12-23. Status is based on local verification only. No public deplo
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Time-of-day / weather-aware suggestions | Implemented, locally verified | Deterministic local time/weather context powers `/api/suggestions` and chat suggestion intents. Smoke-tested locally. Bonus points require a live deployment, so not claimed yet. |
-| Hinglish support | Partial / not claimed | Only a few deterministic suggestion triggers and optional LLM prompt guidance exist; full Hinglish ordering and responses are not verified end to end. |
+| Hinglish support | Implemented in rules; live/dataset verification pending | Deterministic dish-order, confirmation, vague-request, and suggestion handling is implemented with focused workflow regressions. The external dataset and live provider/origin are not available in this worktree, so end-to-end execution remains pending. |
 
 ## Tests and build
 

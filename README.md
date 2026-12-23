@@ -30,17 +30,25 @@ Requirements: Python 3.12+ (or a Python version supported by FastAPI), Node.js 2
    export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"
    ```
 
+   In Windows PowerShell, use:
+
+   ```powershell
+   $env:TWIGGY_DATA_DIR = "C:\absolute\path\to\twiggy_genie_v1"
+   ```
+
 4. In a second terminal with the same `TWIGGY_DATA_DIR`, start the API:
 
    ```sh
    .venv/bin/uvicorn main:app --reload --host 127.0.0.1 --port 8000
    ```
 
+   On Windows, use `.venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000`. Set `TWIGGY_DATA_DIR` in this same PowerShell window before starting the API.
+
 The Vite server proxies `/api` and `/mcp` to port 8000. For local startup, set `TWIGGY_DATA_DIR` to the original dataset directory before starting the API. SQLite state defaults to `instance/twiggy.sqlite3` (override with `TWIGGY_DB_PATH`).
 
 ### Accounts, sign-in and local SQLite database
 
-- **Visible sign-in/sign-up UI (account gate):** When signed out, the dashboard, restaurant list, chat and cart are not rendered at all. Instead the page shows an account gate card with **Create account** and **Sign in** tabs that ask only for **email and password** (password at least 8 characters) — no food-profile fields on the first page. Creating an account calls `POST /api/auth/signup` with default profile values and does **not** open the dashboard: the temporary signup session is cleared, the card switches to the **Sign in** tab with `Account created for <email>. Please sign in to open your dashboard.` (email prefilled, password empty), and a page reload stays on the gate. If the email already exists (`409`), the UI switches directly to the **Sign in** tab and shows `An account with this email already exists. Please sign in with your password.` Signing in calls `POST /api/auth/login` and opens the dashboard. On load the app checks `GET /api/auth/session` and only opens the dashboard when the HttpOnly `twiggy_agent` cookie maps to a registered account (guest/eval tokens are rejected with 401). The first sign-in after signup auto-opens the **Your food profile** popup so the user can set delivery city, delivery address, diet preference (`veg`, `jain`, `eggetarian`, `nonveg`), allergens and default budget; the popup reloads from `GET /api/profile` and saves to SQLite via `PATCH /api/profile`, also reachable any time from the header `Your food profile` button or `Edit preferences`. Signing out calls `POST /api/auth/logout` (deletes the session token server-side, clears the cookie) and returns to the gate. The public `/api/eval/token` and `/api/agent/token` guest endpoints still exist for the evaluator and API smoke tests; the browser UI no longer auto-creates a guest session.
+- **Visible sign-in/sign-up UI (account gate):** When signed out, the dashboard, restaurant list, chat and cart are not rendered at all. Instead the page shows **Sign up** and **Sign in** tabs that ask only for **email and password** (password at least 8 characters) — no food-profile fields on the first page. Creating an account calls `POST /api/auth/signup` with default profile values and does **not** open the dashboard: the temporary signup session is cleared, the card switches to the **Sign in** tab with `Account created for <email>. Please sign in to open your dashboard.` (email prefilled, password empty), and a page reload stays on the gate. If the email already exists (`409`), the UI switches directly to the **Sign in** tab and shows `An account with this email already exists. Please sign in with your password.` Signing in calls `POST /api/auth/login` and opens the dashboard. On load the app checks `GET /api/auth/session` and only opens the dashboard when the HttpOnly `twiggy_agent` cookie maps to a registered account (guest/eval tokens are rejected with 401). The first sign-in after signup auto-opens the **Your food profile** popup so the user can set delivery city, delivery address, diet preference (`veg`, `jain`, `eggetarian`, `nonveg`), allergens and default budget; the popup reloads from `GET /api/profile` and saves to SQLite via `PATCH /api/profile`, also reachable any time from the header `Your food profile` button or `Edit preferences`. Signing out calls `POST /api/auth/logout` (deletes the session token server-side, clears the cookie) and returns to the gate. The public `/api/eval/token` and `/api/agent/token` guest endpoints still exist for the evaluator and API smoke tests; the browser UI no longer auto-creates a guest session.
 - **What is stored where:** SQLite lives at `instance/twiggy.sqlite3` by default. Tables: `users` (email + PBKDF2-SHA256 password hash, city/address/diet/allergens/budget), `tokens` (SHA-256 session token hashes with expiry), `carts`, `confirmations` (cart-bound high-value preview tokens), `orders`, and `conversation_context` (Genie multi-turn memory). Accounts, carts, orders and chat memory survive backend restarts. `.env` and `instance/` are gitignored.
 - **Database is never exposed in the UI or over HTTP:** no browser page, modal or public API returns database rows, file paths, table counts or other users' data. The old `/api/dev/database` endpoint and footer viewer were removed so customers and visitors cannot enumerate accounts, carts or orders. Only the operator/admin with server or file access can inspect SQLite directly.
 - **Seeing the database as admin/operator (terminal only):** run `.venv\Scripts\python.exe check_db.py` (Windows) or `.venv/bin/python check_db.py` (macOS/Linux) on the server, or open `instance/twiggy.sqlite3` with `sqlite3`. It prints the file path, table counts, recent accounts, orders and carts for the operator only.
@@ -269,7 +277,7 @@ This bonus is implemented and smoke-verified locally; it is not claimed as publi
 
 ### Hinglish support (partial / not claimed)
 
-The optional LLM prompt can answer in Hinglish when an LLM provider is configured, and the deterministic agent recognizes a few Hinglish suggestion triggers (e.g., `"suggest karo"`). Full Hinglish ordering, mixed-language dish resolution, and Hinglish responses have **not** been verified end-to-end, especially once provider free-tier quotas apply. Do not count Hinglish as a completed bonus until it has dedicated tests and a verified live run.
+The optional LLM prompt can answer in Hinglish when an LLM provider is configured. The deterministic agent now also recognizes Hinglish dish-order phrases, vague tasty-food requests, confirmation phrases, and suggestion triggers such as `"kya khana chahiye"` and `"suggest karo"`. Dedicated workflow regressions cover Hinglish dish matching and confirmation. Dataset-backed execution is still pending in this worktree because the external `TWIGGY_DATA_DIR` is not available here; live-provider and public-origin verification remain separate deployment work.
 
 ## Deployment note
 

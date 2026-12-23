@@ -372,6 +372,25 @@ class TwiggyWorkflowTests(unittest.TestCase):
         self.assertIn("welcome", thanks["reply"].casefold())
         self.assertIn("anything else", thanks["reply"].casefold())
 
+    def test_agent_handles_hinglish_dish_order_and_confirmation(self):
+        first = self.agent("mujhe mysore masala dosa mangwana hai")
+        self.assertIn("preview", first)
+        self.assertIn("bilkul", first["reply"].casefold())
+        self.assertEqual(first["cart"]["items"][0]["name"], "Mysore Masala Dosa (Regular)")
+
+        second = self.agent("haan, order kar do")
+        self.assertIn("order", second["reply"].casefold())
+        self.assertIn("order", second)
+
+    def test_agent_handles_hinglish_suggestion_and_vague_request(self):
+        suggestion = self.agent("kya khana chahiye")
+        self.assertTrue(suggestion.get("needs_clarification"))
+        self.assertIn("haan ji", suggestion["reply"].casefold())
+
+        vague = self.agent("kuch tasty chahiye")
+        self.assertTrue(vague.get("needs_clarification"))
+        self.assertIn("kuch", vague["reply"].casefold())
+
     def test_agent_multiturn_quantity_swap_and_confirmation(self):
         first = self.agent("order paneer butter masala")
         self.assertIn("preview", first)
