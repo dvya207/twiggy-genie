@@ -68,6 +68,37 @@ Application data is stored in SQLite at `instance/twiggy.sqlite3` by default. It
 
 To inspect a local database for a demo, open `instance\twiggy.sqlite3` in [DB Browser for SQLite](https://sqlitebrowser.org/dl/), select **Browse Data**, and choose the `orders` table. Place a test order first if the table is empty. Do not share the database file, `users` table, or `tokens` table: these may contain personal details and authentication data. The local `instance/` folder and `.env` are gitignored.
 
+## Deploy on Railway without migrating SQLite
+
+The Docker image can run as one Railway service: FastAPI serves the built React app and `/mcp`, while a Railway volume preserves SQLite. The app remains single-instance; do not add replicas. Railway's Free plan includes $5/month of resource usage, and new accounts may begin on a trial. **Before deploying, check Railway's Billing page and do not continue if your account is on a trial or asks for payment details.** Never add a card for this deployment. The app code does not deploy or change your Railway billing plan.
+
+1. In Railway, create a project and deploy this GitHub repository as a Docker service. Railway will use the root `Dockerfile`.
+2. Attach one volume to the service at `/var/lib/twiggy`. Set these service variables:
+
+   | Variable | Value |
+   |---|---|
+   | `RAILWAY_RUN_UID` | `0` |
+   | `TWIGGY_DB_PATH` | `/var/lib/twiggy/twiggy.sqlite3` |
+   | `TWIGGY_DATA_DIR` | `/var/lib/twiggy/data` |
+   | `TWIGGY_CORS_ORIGINS` | `https://<your-railway-domain>` |
+   | `TWIGGY_MCP_ALLOWED_ORIGINS` | `https://<your-railway-domain>` |
+
+   The entrypoint uses root only to prepare the mounted database directory, then drops privileges to the `twiggy` user before starting FastAPI. Add any MCP client's documented Origin to `TWIGGY_MCP_ALLOWED_ORIGINS` if that client sends one; do not use `*`.
+3. Keep the original dataset outside this public repository. From the repository folder, link the Railway CLI to your project, then in PowerShell set the path to the folder containing `restaurants.json`, `dishes.json`, and `intents.json`. Upload each file to the attached volume:
+
+   ```powershell
+   $env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
+   railway volume files --volume <volume-id> upload "$env:TWIGGY_DATA_DIR\restaurants.json" /data/restaurants.json
+   railway volume files --volume <volume-id> upload "$env:TWIGGY_DATA_DIR\dishes.json" /data/dishes.json
+   railway volume files --volume <volume-id> upload "$env:TWIGGY_DATA_DIR\intents.json" /data/intents.json
+   ```
+
+   The volume's `/data` folder appears to the app as `/var/lib/twiggy/data`. Railway's [volume file commands](https://docs.railway.com/cli/volume) support these uploads. Upload the dataset before expecting the service to pass its health check; the source files are required at application startup. If the first deployment fails because the files are missing, upload them and redeploy.
+4. Generate a Railway public domain and set both origin variables above to its exact HTTPS origin. Configure the service health check to `/api/health`; Railway injects `PORT`, which the Docker image now uses. The public MCP URL is `https://<your-railway-domain>/mcp`.
+5. Test health, signup/login, a cart/order flow, then restart or redeploy and confirm the SQLite state remains on the volume. Test the MCP endpoint from the external client you plan to use.
+
+The generated Railway domain provides HTTPS, so Vercel and Caddy are not needed for this single-service setup. If you enable Railway's Serverless setting, expect idle sleep and a wake-up delay. A Free service can stop when it exhausts its monthly included usage; persistent volume data is separate from the running container.
+
 ## Test and evaluate
 
 Run the backend tests and build the frontend:
