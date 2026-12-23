@@ -8,50 +8,50 @@ The assignment notes recommend a unified Next.js/TypeScript + Postgres stack for
 
 ## Run locally
 
-Requirements: Python 3.12+ (or a Python version supported by FastAPI), Node.js 20+, and npm.
+Requirements: Python 3.12+, Node.js 20+, and npm. Keep the supplied dataset in its original folder; the app reads it from `TWIGGY_DATA_DIR`.
 
-1. Create a Python environment and install backend dependencies:
+### Windows (PowerShell)
 
-   ```sh
-   uv venv .venv
-   uv pip install --python .venv/bin/python -r requirements.txt
-   ```
+Run these commands from the repository folder. Replace the dataset example with the folder that contains `restaurants.json`, `dishes.json`, and `intents.json`:
 
-2. Install frontend dependencies and build/serve:
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm install
+$env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
+```
 
-   ```sh
-   npm install
-   npm run dev
-   ```
+Leave the API running. In a second PowerShell window, change to the repository folder and start the frontend:
 
-3. Before starting the API, point the loader to the supplied original dataset directory (do not copy it):
+```powershell
+npm run dev
+```
 
-   ```sh
-   export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"
-   ```
+Open the Vite URL printed in the terminal (normally `http://127.0.0.1:5173`). The API health check is `http://127.0.0.1:8000/api/health`. The PowerShell dataset variable applies only to the window where it was set, so set it again in that window if you restart the API.
 
-   In Windows PowerShell, use:
+### macOS / Linux
 
-   ```powershell
-   $env:TWIGGY_DATA_DIR = "C:\absolute\path\to\twiggy_genie_v1"
-   ```
+From the repository folder, create the environment and install dependencies:
 
-4. In a second terminal with the same `TWIGGY_DATA_DIR`, start the API:
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+npm install
+export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"
+.venv/bin/python -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
+```
 
-   ```sh
-   .venv/bin/uvicorn main:app --reload --host 127.0.0.1 --port 8000
-   ```
+In a second terminal, run `npm run dev` from the repository folder and open the Vite URL printed in the terminal.
 
-   On Windows, use `.venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000`. Set `TWIGGY_DATA_DIR` in this same PowerShell window before starting the API.
-
-The Vite server proxies `/api` and `/mcp` to port 8000. For local startup, set `TWIGGY_DATA_DIR` to the original dataset directory before starting the API. SQLite state defaults to `instance/twiggy.sqlite3` (override with `TWIGGY_DB_PATH`).
+The Vite server proxies `/api` and `/mcp` to port 8000. SQLite state defaults to `instance/twiggy.sqlite3` (override with `TWIGGY_DB_PATH`).
 
 ### Accounts, sign-in and local SQLite database
 
 - **Visible sign-in/sign-up UI (account gate):** When signed out, the dashboard, restaurant list, chat and cart are not rendered at all. Instead the page shows **Sign up** and **Sign in** tabs that ask only for **email and password** (password at least 8 characters) — no food-profile fields on the first page. Creating an account calls `POST /api/auth/signup` with default profile values and does **not** open the dashboard: the temporary signup session is cleared, the card switches to the **Sign in** tab with `Account created for <email>. Please sign in to open your dashboard.` (email prefilled, password empty), and a page reload stays on the gate. If the email already exists (`409`), the UI switches directly to the **Sign in** tab and shows `An account with this email already exists. Please sign in with your password.` Signing in calls `POST /api/auth/login` and opens the dashboard. On load the app checks `GET /api/auth/session` and only opens the dashboard when the HttpOnly `twiggy_agent` cookie maps to a registered account (guest/eval tokens are rejected with 401). The first sign-in after signup auto-opens the **Your food profile** popup so the user can set delivery city, delivery address, diet preference (`veg`, `jain`, `eggetarian`, `nonveg`), allergens and default budget; the popup reloads from `GET /api/profile` and saves to SQLite via `PATCH /api/profile`, also reachable any time from the header `Your food profile` button or `Edit preferences`. Signing out calls `POST /api/auth/logout` (deletes the session token server-side, clears the cookie) and returns to the gate. The public `/api/eval/token` and `/api/agent/token` guest endpoints still exist for the evaluator and API smoke tests; the browser UI no longer auto-creates a guest session.
-- **What is stored where:** SQLite lives at `instance/twiggy.sqlite3` by default. Tables: `users` (email + PBKDF2-SHA256 password hash, city/address/diet/allergens/budget), `tokens` (SHA-256 session token hashes with expiry), `carts`, `confirmations` (cart-bound high-value preview tokens), `orders`, and `conversation_context` (Genie multi-turn memory). Accounts, carts, orders and chat memory survive backend restarts. `.env` and `instance/` are gitignored.
-- **Database is never exposed in the UI or over HTTP:** no browser page, modal or public API returns database rows, file paths, table counts or other users' data. The old `/api/dev/database` endpoint and footer viewer were removed so customers and visitors cannot enumerate accounts, carts or orders. Only the operator/admin with server or file access can inspect SQLite directly.
-- **Seeing the database as admin/operator (terminal only):** run `.venv\Scripts\python.exe check_db.py` (Windows) or `.venv/bin/python check_db.py` (macOS/Linux) on the server, or open `instance/twiggy.sqlite3` with `sqlite3`. It prints the file path, table counts, recent accounts, orders and carts for the operator only.
+- **What is stored where:** The supplied JSON files are the read-only restaurant, dish, and intent dataset. The app's local SQLite database is `instance/twiggy.sqlite3`; it stores user profiles, session-token hashes, carts, confirmations, orders, and conversation context. Accounts, carts, and orders persist across API restarts. `.env` and `instance/` are gitignored and should not be committed.
+- **Viewing SQLite for a demo:** The database is not shown in the Twiggy Genie webpage. On Windows, open `instance\twiggy.sqlite3` from the repository folder using [DB Browser for SQLite](https://sqlitebrowser.org/dl/). Choose **Browse Data**, then select **orders** to show a test order saved in the database. If the table is empty, place an order in the app and refresh the database view. You can show **Database Structure** to show the table names.
+- **Protect account data:** Do not present or share the `users` or `tokens` tables, screenshots of them, or raw database files. They can contain email addresses, delivery details, password hashes, and authentication data. Use a test order and the `orders` table for a demo. Database rows are not returned by the browser UI or public API.
 
 ### Optional LLM-backed Genie chat
 
@@ -244,7 +244,7 @@ _Run locally in rule-based mode (`TWIGGY_LLM_ENABLED=0`) against all 40 supplied
 | p95 latency | 1204.0 ms |
 | Estimated cost | $0.00 per intent (deterministic rules; no paid LLM calls) |
 
-The reproducible script also verifies authenticated discovery/menu constraints, preview/confirm/place/checkout state for order scenarios, all eight MCP tools, and per-user cart isolation. The backend suite currently has 33 passing tests (`python -m unittest discover -s tests`), including email normalization/validation, duplicate-email 409, wrong-password 401, logout token invalidation, and hashed-password persistence. These numbers are local in-process HTTP verification, not a public-host or hidden-grader result.
+The reproducible script also verifies authenticated discovery/menu constraints, preview/confirm/place/checkout state for order scenarios, all eight MCP tools, and per-user cart isolation. The backend suite currently has 35 passing tests (`python -m unittest discover -s tests`), including email normalization/validation, duplicate-email 409, wrong-password 401, logout token invalidation, hashed-password persistence, and Hinglish ordering flows. These numbers are local in-process HTTP verification, not a public-host or hidden-grader result.
 
 ### Real evaluation failure and before/after fix
 
@@ -259,7 +259,7 @@ Manual evaluation of the rule-based Genie chat uncovered a real natural-language
   - Same request on a **Jain** profile → 0 cart mutations; explains Mysore Masala Dosa is not marked Jain-friendly and offers Jain-friendly South Indian alternatives (Lemon Rice, Rava Upma, Idli Sambar, Medu Vada).
   - `"i want a veg biryani under 300 in Bengaluru"` → 0 cart mutations; states clearly no veg biryani is available in Bengaluru and offers 5 veg rice alternatives under ₹300 (e.g., Jeera Rice, Lemon Rice, Schezwan Fried Rice).
   - Multi-turn editing now works end to end: "make it two" regenerates a preview, "swap the paneer for something less spicy" replaces Paneer Butter Masala (Combo) with the milder Paneer Butter Masala instead of an unrelated side, and "also add idli sambar" adds a second item to the existing cart before a fresh preview. Ambiguous "something nice" asks a clarifying question, and an unknown dish such as "pizza" is refused without cart mutations.
-  - Unit/regression suite grew from 26 to 33 passing tests (including auth validation/logout/hashed-password persistence and the multi-turn ordering regressions).
+  - The suite had 33 passing tests at this evaluation checkpoint; it now has 35, including Hinglish ordering regressions.
 - **Before/after M6 metrics:** 40/40 → 40/40 intents succeeded, 0/115 → 0/115 constraint violations, 32.02 → 32.27 average tool calls, p50 699.9 ms → 702.3 ms, p95 1154.0 ms → 1204.0 ms, $0.00 → $0.00. The supplied-intent evaluation passed both times; these failures were caught by focused conversational evaluation and are now locked down by dedicated regression tests. See `ARCHITECTURE.md` for the resolution design.
 
 ## Bonus Features
@@ -275,9 +275,9 @@ Twiggy Genie computes context-aware dish recommendations locally with no externa
 
 This bonus is implemented and smoke-verified locally; it is not claimed as publicly live until deployment and production checks occur.
 
-### Hinglish support (partial / not claimed)
+### Hinglish support (rules-based)
 
-The optional LLM prompt can answer in Hinglish when an LLM provider is configured. The deterministic agent now also recognizes Hinglish dish-order phrases, vague tasty-food requests, confirmation phrases, and suggestion triggers such as `"kya khana chahiye"` and `"suggest karo"`. Dedicated workflow regressions cover Hinglish dish matching and confirmation. Dataset-backed execution is still pending in this worktree because the external `TWIGGY_DATA_DIR` is not available here; live-provider and public-origin verification remain separate deployment work.
+The deterministic agent recognizes Hinglish dish-order phrases, vague food requests, confirmations, and suggestions such as `"kya khana chahiye"` and `"suggest karo"`. Workflow regressions cover Hinglish dish matching and confirmation against the supplied dataset. Optional LLM-backed Hinglish responses require a configured provider; live-provider and public-origin behavior are not claimed as verified.
 
 ## Deployment note
 
