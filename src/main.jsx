@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowRight, ArrowUpDown, ArrowUpRight, Check, ChevronDown, Clock3, CloudSun, Drumstick, Egg, IndianRupee, Leaf, MapPin, Minus, Plus, Search, ShieldCheck, ShoppingBag, Sparkles, Star, Trash2, UtensilsCrossed, X } from 'lucide-react';
 import './styles.css';
 
+const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
 const GUEST_PROFILE = { city: 'Bengaluru', address: 'City centre, Bengaluru', diet: 'veg', allergens: [], budget: 500 };
 const DIETS = [
@@ -228,7 +229,7 @@ function App() {
   const discoverHeaderRef = useRef(null);
 
   async function request(path, options = {}) {
-    const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers } });
+    const response = await fetch(`${API_BASE}${path}`, { credentials: 'include', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers } });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.detail || payload.error || 'Something went wrong');
     return payload;
@@ -236,7 +237,7 @@ function App() {
 
   async function mcp(name, args = {}) {
     if (!token) throw new Error('Please sign in to continue');
-    const response = await fetch('/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: { name, arguments: args } }) });
+    const response = await fetch(`${API_BASE}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method: 'tools/call', params: { name, arguments: args } }) });
     const payload = await response.json();
     const result = payload.result?.structuredContent;
     if (!response.ok || payload.error || payload.result?.isError) throw new Error(result?.error || payload.error?.message || 'MCP request failed');
@@ -271,7 +272,7 @@ function App() {
     let active = true;
     (async () => {
       try {
-        const response = await fetch('/api/auth/session', { credentials: 'same-origin' });
+        const response = await fetch(`${API_BASE}/api/auth/session`, { credentials: 'include' });
         if (response.ok) {
           const data = await response.json();
           if (active && data.token && data.profile?.email) {
@@ -312,7 +313,7 @@ function App() {
   function watchOrder(orderId) {
     if (!orderId || !token) return;
     if (statusSourceRef.current) statusSourceRef.current.close();
-    const src = new EventSource(`/api/orders/${encodeURIComponent(orderId)}/stream?token=${encodeURIComponent(token)}`);
+    const src = new EventSource(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}/stream?token=${encodeURIComponent(token)}`);
     statusSourceRef.current = src;
     src.onmessage = (event) => {
       try {
@@ -395,7 +396,7 @@ function App() {
     let streamed = '';
     let finalResult = null;
     try {
-      const response = await fetch('/api/agent/stream', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ text }) });
+      const response = await fetch(`${API_BASE}/api/agent/stream`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ text }) });
       if (!response.ok || !response.body) throw new Error('Could not reach Genie');
       const updateStreaming = (patch) => setMessages(items => {
         const copy = [...items];
@@ -465,7 +466,7 @@ function App() {
       const body = authMode === 'signup'
         ? { email, password: auth.password, city: GUEST_PROFILE.city, address: GUEST_PROFILE.address, diet: GUEST_PROFILE.diet, allergens: [], budget: GUEST_PROFILE.budget }
         : { email, password: auth.password };
-      const result = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const result = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await result.json().catch(() => ({}));
       const detail = typeof data.detail === 'string' ? data.detail : data.detail?.[0]?.msg || 'Account request failed';
       if (!result.ok) {
@@ -482,7 +483,7 @@ function App() {
       }
       if (authMode === 'signup') {
         // Account created: clear the temporary signup session so the user signs in explicitly.
-        try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* cookie expires on its own */ }
+        try { await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', credentials: 'include' }); } catch { /* cookie expires on its own */ }
         setPendingProfileSetup(email.toLowerCase());
         setAuthMode('login');
         setAuth({ email, password: '' });

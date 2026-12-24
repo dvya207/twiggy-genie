@@ -529,6 +529,23 @@ def health_alias() -> dict[str, Any]:
     return health()
 
 
+def _auth_cookie_options(request: Request, *, delete: bool = False) -> dict[str, Any]:
+    """Secure cross-site cookie when served over HTTPS (e.g. Vercel frontend + tunnel API)."""
+    secure = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto") == "https"
+        or os.environ.get("TWIGGY_COOKIE_SECURE") == "1"
+    )
+    options: dict[str, Any] = {
+        "httponly": True,
+        "secure": secure,
+        "samesite": "none" if secure else "lax",
+    }
+    if delete:
+        return options
+    return {**options, "max_age": 60 * 60 * 24 * 30}
+
+
 @app.get("/api/agent/token")
 def get_or_create_agent_token(request: Request, response: Response):
     raw = request.cookies.get("twiggy_agent")
@@ -548,7 +565,7 @@ def get_or_create_agent_token(request: Request, response: Response):
         conn.execute("INSERT INTO users(id,city,address,lat,lng,diet,allergens,budget,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
                  (uid, city, address, lat, lng, "veg", "[]", 500, now_ts()))
     raw = mint_token(uid)
-    response.set_cookie("twiggy_agent", raw, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=60 * 60 * 24 * 30)
+    response.set_cookie("twiggy_agent", raw, **_auth_cookie_options(request))
     return {"token": raw, "profile": {"id": uid, "city": city, "address": address, "diet": "veg", "allergens": [], "budget": 500}}
 
 
@@ -589,7 +606,7 @@ def signup(body: Signup, response: Response, request: Request) -> dict[str, Any]
     except sqlite3.IntegrityError:
         raise HTTPException(409, "An account with that email already exists")
     token = mint_token(uid)
-    response.set_cookie("twiggy_agent", token, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=60 * 60 * 24 * 30)
+    response.set_cookie("twiggy_agent", token, **_auth_cookie_options(request))
     return {"token": token, "user": {"id": uid, "email": email, "city": body.city, "address": address, "diet": body.diet, "allergens": body.allergens, "budget": body.budget}}
 
 
@@ -601,7 +618,7 @@ def login(body: Login, response: Response, request: Request) -> dict[str, Any]:
     if not row or not check_password(body.password, row["password_hash"]):
         raise HTTPException(401, "Email or password is incorrect")
     token = mint_token(row["id"])
-    response.set_cookie("twiggy_agent", token, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=60 * 60 * 24 * 30)
+    response.set_cookie("twiggy_agent", token, **_auth_cookie_options(request))
     return {"token": token, "user": {"id": row["id"], "email": row["email"], "city": row["city"], "address": row["address"], "diet": row["diet"], "allergens": json.loads(row["allergens"]), "budget": row["budget"]}}
 
 
@@ -613,7 +630,7 @@ def logout(request: Request, response: Response, authorization: str | None = Hea
     with db() as conn:
         for token in tokens:
             conn.execute("DELETE FROM tokens WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
-    response.delete_cookie("twiggy_agent", httponly=True, secure=request.url.scheme == "https", samesite="lax")
+    response.delete_cookie("twiggy_agent", **_auth_cookie_options(request, delete=True))
     return {"ok": True}
 
 

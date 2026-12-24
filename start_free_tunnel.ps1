@@ -45,8 +45,12 @@ if ($listener) { Stop-Process -Id $listener.OwningProcess -Force; Start-Sleep -M
 $env:PYTHONIOENCODING = 'utf-8'
 $env:TWIGGY_LLM_ENABLED = '0'
 $env:TWIGGY_DATA_DIR = $DatasetDir
-$env:TWIGGY_CORS_ORIGINS = "$url,http://localhost:5173,http://127.0.0.1:5173"
-$env:TWIGGY_MCP_ALLOWED_ORIGINS = "$url,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000"
+$extraOrigins = ''
+if ($env:TWIGGY_FRONTEND_ORIGINS) {
+    $extraOrigins = ',' + $env:TWIGGY_FRONTEND_ORIGINS.Trim(',')
+}
+$env:TWIGGY_CORS_ORIGINS = "$url,http://localhost:5173,http://127.0.0.1:5173$extraOrigins"
+$env:TWIGGY_MCP_ALLOWED_ORIGINS = "$url,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000$extraOrigins"
 Start-Process -FilePath $python -ArgumentList @('-m', 'uvicorn', 'main:app', '--host', '127.0.0.1', '--port', '8000') `
     -WorkingDirectory $AppDir -WindowStyle Hidden -RedirectStandardOutput $uvLog -RedirectStandardError $uvErr | Out-Null
 
