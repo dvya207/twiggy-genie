@@ -71,6 +71,11 @@ def db():
     conn = sqlite3.connect(DB_PATH, timeout=15)
     try:
         DB_PATH.chmod(0o600)
+    except PermissionError:
+        # Windows does not enforce POSIX mode bits; ACLs govern file access.
+        if os.name != "nt":
+            conn.close()
+            raise
     except OSError:
         conn.close()
         raise
