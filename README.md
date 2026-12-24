@@ -86,6 +86,17 @@ cloudflared.exe tunnel --url http://127.0.0.1:8000 --no-autoupdate
 
 Set `TWIGGY_CORS_ORIGINS` / `TWIGGY_MCP_ALLOWED_ORIGINS` to the URL printed by `cloudflared` and restart the API once. Verify `https://<your-tunnel>.trycloudflare.com/api/health`, `POST /api/eval/token`, and `POST /mcp`. Never add a paid LLM key to a public deployment unless you intend to use it; the deterministic rules agent needs no key.
 
+For Windows, `start_free_tunnel.ps1` automates all of this: it reuses a running `cloudflared` tunnel (or starts one), reads the current `trycloudflare.com` URL from its log, and starts/restarts the API with that origin allowed. Register it as a logon task so the app comes back after a reboot:
+
+```powershell
+$script = 'C:\path\to\twiggy-genie-main\start_free_tunnel.ps1'
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+Register-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel' -Action $action -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force
+Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'
+```
+
+Because the quick-tunnel URL changes on restart, run `Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'` after any tunnel/PC restart and use the new URL printed by the script.
+
 ## Deploy on Railway without migrating SQLite
 
 The Docker image can run as one Railway service: FastAPI serves the built React app and `/mcp`, while a Railway volume preserves SQLite. The app remains single-instance; do not add replicas. Railway's Free plan includes $5/month of resource usage, and new accounts may begin on a trial. **Before deploying, check Railway's Billing page and do not continue if your account is on a trial or asks for payment details.** Never add a card for this deployment. The app code does not deploy or change your Railway billing plan.
