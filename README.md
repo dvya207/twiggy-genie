@@ -68,6 +68,24 @@ Application data is stored in SQLite at `instance/twiggy.sqlite3` by default. It
 
 To inspect a local database for a demo, open `instance\twiggy.sqlite3` in [DB Browser for SQLite](https://sqlitebrowser.org/dl/), select **Browse Data**, and choose the `orders` table. Place a test order first if the table is empty. Do not share the database file, `users` table, or `tokens` table: these may contain personal details and authentication data. The local `instance/` folder and `.env` are gitignored.
 
+## Free HTTPS without expiration (Cloudflare quick tunnel)
+
+This option needs **no card, no paid plan, and no 30-day trial**. It exposes the API and built React app running on your own machine over HTTPS via `cloudflared`. Trade-offs: the URL changes whenever the tunnel restarts, your machine must stay online, and account-less quick tunnels have no uptime guarantee. For a fixed URL through 31 Jan 2027 at zero cost, point a free dynamic DNS name (for example DuckDNS) at your machine and serve it with Caddy on ports 80/443 (requires router port forwarding).
+
+```powershell
+# 1. Start FastAPI with the original read-only dataset and the tunnel origin allowed
+$env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
+$env:TWIGGY_LLM_ENABLED = '0'
+$env:TWIGGY_CORS_ORIGINS = 'https://<your-tunnel>.trycloudflare.com'
+$env:TWIGGY_MCP_ALLOWED_ORIGINS = 'https://<your-tunnel>.trycloudflare.com'
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+
+# 2. In another terminal, start the free tunnel
+cloudflared.exe tunnel --url http://127.0.0.1:8000 --no-autoupdate
+```
+
+Set `TWIGGY_CORS_ORIGINS` / `TWIGGY_MCP_ALLOWED_ORIGINS` to the URL printed by `cloudflared` and restart the API once. Verify `https://<your-tunnel>.trycloudflare.com/api/health`, `POST /api/eval/token`, and `POST /mcp`. Never add a paid LLM key to a public deployment unless you intend to use it; the deterministic rules agent needs no key.
+
 ## Deploy on Railway without migrating SQLite
 
 The Docker image can run as one Railway service: FastAPI serves the built React app and `/mcp`, while a Railway volume preserves SQLite. The app remains single-instance; do not add replicas. Railway's Free plan includes $5/month of resource usage, and new accounts may begin on a trial. **Before deploying, check Railway's Billing page and do not continue if your account is on a trial or asks for payment details.** Never add a card for this deployment. The app code does not deploy or change your Railway billing plan.
