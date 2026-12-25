@@ -23,7 +23,7 @@ Twiggy Genie is a food discovery and ordering app built for the AccioJob India A
 
 This is a **$0, no-card, always-on deployment**. Vercel Hobby hosts the frontend and the Python serverless backend; Turso stores accounts, sessions, carts, confirmations, orders, and chat context durably outside any laptop. The production backend runs the deterministic rules agent (`TWIGGY_LLM_ENABLED=0`), so it makes no LLM calls and has no API-key cost. No trial, paid plan, payment details, or paid persistent disk is used. Because these are free tiers there is no paid uptime SLA, but the app has no dependency on the local machine or on the demo Cloudflare tunnel; those local scripts are only a fallback for demos.
 
-Verified live on 2026-12-25: frontend `200`, health `200` (120 restaurants, 3,000 dishes, 40 intents, `agent: rules`), account signup/session/logout, profile update, suggestions, streaming agent SSE, order stream SSE, and a full MCP lifecycle with the official `fastmcp` client over public HTTPS. The production database is driven by Turso across separate serverless requests, and test accounts/orders were removed after verification.
+Verified live on 2026-12-25: frontend `200`, health `200` (120 restaurants, 3,000 dishes, 40 intents, `agent: rules`), account signup/session/logout, profile update, suggestions, streaming agent SSE, order stream SSE, and a full MCP lifecycle with the official `fastmcp` client over public HTTPS. The order stream emits named `order_status` SSE events with status transitions (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED after 150 seconds), and the React client subscribes with `addEventListener('order_status', ...)`, so the LIVE ORDER STATUS panel tracks the simulated lifecycle; cancellation is only allowed while the order is PLACED or ACCEPTED. The production database is driven by Turso across separate serverless requests, and test accounts/orders were removed after verification.
 
 ## Assignment requirements
 
@@ -35,7 +35,7 @@ Verified live on 2026-12-25: frontend `200`, health `200` (120 restaurants, 3,00
 | **M4 — Genie agent** | Natural-language chat for finding food and editing carts; asks one clarifying question when needed, previews the order, then waits for explicit confirmation. |
 | **M5 — Guardrails** | Server-side diet/allergen checks, high-value order re-confirmation above ₹2,000, and protection against instructions embedded in restaurant data. |
 | **M6 — Evaluation** | Reproducible tests against the supplied intents, reporting task success, constraint violations, tool calls, latency, and estimated cost. |
-| **G1–G3 — Good-to-have** | Streaming replies with a readable tool trace, preference memory, and live order-status updates. |
+| **G1–G3 — Good-to-have** | Streaming replies with a readable tool trace, preference memory, and live order-status updates via named `order_status` SSE events (the UI listens with `addEventListener('order_status', ...)`); cancellation is only allowed in PLACED/ACCEPTED. |
 | **Bonus** | Rules-based Hinglish ordering and time/weather-aware food suggestions. |
 
 The backend uses Python, FastAPI, SQLite-compatible storage, and FastMCP; the web app uses React and Vite. Locally, data is stored in SQLite (`instance/twiggy.sqlite3`) unless `TURSO_DATABASE_URL` is set, in which case the backend uses the remote Turso database through `remote_db.py` and the `libsql` driver. Optional LLM chat supports Groq through `GROQ_API_KEY`; the deployment and checked-in evaluation report use the deterministic rules agent, and Groq was not used for them.
