@@ -30,10 +30,21 @@ try:
 except Exception:
     pass
 
+try:
+    import turso_serverless
+except ImportError:  # Local SQLite deployments do not need the remote driver.
+    turso_serverless = None
+
 from dataset import DATA_DIR, load_dishes, load_intents, load_restaurants
+TURSO_DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "").strip()
+TURSO_AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+REMOTE_DB = bool(TURSO_DATABASE_URL)
 DB_PATH = Path(os.environ.get("TWIGGY_DB_PATH", APP_DIR / "instance" / "twiggy.sqlite3")).expanduser()
 if not DB_PATH.is_absolute():
     DB_PATH = (APP_DIR / DB_PATH).resolve()
+INTEGRITY_ERRORS: tuple[type[Exception], ...] = (sqlite3.IntegrityError,)
+if turso_serverless is not None:
+    INTEGRITY_ERRORS += (turso_serverless.IntegrityError,)
 RESTAURANTS = load_restaurants()
 DISHES = load_dishes()
 INTENTS = load_intents()
@@ -77,8 +88,67 @@ def iso(ts: float | None = None) -> str:
     return datetime.fromtimestamp(ts or now_ts(), timezone.utc).isoformat()
 
 
+SCHEMA_STATEMENTS = (
+    """
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, email TEXT UNIQUE, password_hash TEXT,
+      city TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL,
+      diet TEXT NOT NULL, allergens TEXT NOT NULL, budget INTEGER NOT NULL,
+      created_at REAL NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS tokens (
+      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at REAL NOT NULL, is_eval INTEGER NOT NULL DEFAULT 0
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS carts (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      items TEXT NOT NULL DEFAULT '{}', updated_at REAL NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS confirmations (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      cart_hash TEXT NOT NULL, total INTEGER NOT NULL, expires_at REAL NOT NULL,
+      consumed_at REAL, high_ack_required INTEGER NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      items TEXT NOT NULL, total INTEGER NOT NULL, eta_minutes INTEGER NOT NULL,
+      status TEXT NOT NULL, placed_at REAL NOT NULL, cancelled_at REAL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS conversation_context (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      state TEXT NOT NULL DEFAULT '{}', updated_at REAL NOT NULL
+    )
+    """,
+)
+
+
 @contextmanager
 def db():
+    if REMOTE_DB:
+        if turso_serverless is None:
+            raise RuntimeError("turso_serverless is required when TURSO_DATABASE_URL is configured")
+        conn = turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN or None)
+        conn.row_factory = turso_serverless.Row
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return
+
     DB_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     conn = sqlite3.connect(DB_PATH, timeout=15)
     try:
@@ -106,38 +176,14 @@ def db():
 
 def init_db() -> None:
     with db() as conn:
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA synchronous = FULL")
-        conn.executescript("""
-        CREATE TABLE IF NOT EXISTS users (
-          id TEXT PRIMARY KEY, email TEXT UNIQUE, password_hash TEXT,
-                    city TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL,
-          diet TEXT NOT NULL, allergens TEXT NOT NULL, budget INTEGER NOT NULL,
-          created_at REAL NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS tokens (
-          token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          expires_at REAL NOT NULL, is_eval INTEGER NOT NULL DEFAULT 0
-        );
-        CREATE TABLE IF NOT EXISTS carts (
-          user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-          items TEXT NOT NULL DEFAULT '{}', updated_at REAL NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS confirmations (
-          id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          cart_hash TEXT NOT NULL, total INTEGER NOT NULL, expires_at REAL NOT NULL,
-          consumed_at REAL, high_ack_required INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS orders (
-          id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          items TEXT NOT NULL, total INTEGER NOT NULL, eta_minutes INTEGER NOT NULL,
-          status TEXT NOT NULL, placed_at REAL NOT NULL, cancelled_at REAL
-        );
-        CREATE TABLE IF NOT EXISTS conversation_context (
-          user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-          state TEXT NOT NULL DEFAULT '{}', updated_at REAL NOT NULL
-        );
-        """)
+        if not REMOTE_DB:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = FULL")
+        for statement in SCHEMA_STATEMENTS:
+            conn.execute(statement)
+        if REMOTE_DB:
+            # Remote databases are created fresh with the current schema.
+            return
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
         if "address" not in columns:
             conn.execute("ALTER TABLE users ADD COLUMN address TEXT NOT NULL DEFAULT ''")
@@ -617,7 +663,7 @@ def signup(body: Signup, response: Response, request: Request) -> dict[str, Any]
             address = body.address.strip() or f"City centre, {body.city}"
             conn.execute("INSERT INTO users(id,email,password_hash,city,address,lat,lng,diet,allergens,budget,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                      (uid, email, password_hash(body.password), body.city, address, lat, lng, body.diet, json.dumps(body.allergens), body.budget, now_ts()))
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
         raise HTTPException(409, "An account with that email already exists")
     token = mint_token(uid)
     response.set_cookie("twiggy_agent", token, **_auth_cookie_options(request))

@@ -26,13 +26,9 @@ build/
 secrets.*
 credentials.*
 
-# Original assignment seed data must stay external and read-only.
-data/
-restaurants.json
+# Seed JSON files under data/ are bundled read-only for reproducible deployments.
 restaurants.csv
-dishes.json
 dishes.csv
-intents.json
 
 # Local application state, SQLite databases/WAL files, logs, and temporary files
 instance/
