@@ -146,19 +146,41 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 }
 ```
 
-## Project structure (brief)
+## Project structure (diagrammatic)
 
-**Frontend** (React + Vite, `twiggy-genie-food`): UI + SSE `order_status` listener; proxies `/api` and `/mcp` to the backend.
+```mermaid
+graph LR
+    F[Frontend]:::frontend -->|proxies /api, /mcp| B[Backend]
+    B:::backend -->|reads/writes| D[Database]
+    B:::backend -->|8 tools via MCP| M[MCP server]
+    M:::mcp -->|bearer auth| B
+    B -->|eval token POST| T[Tests / eval]
+    C1:::deployment -->|build + deploy| F
+    C2:::deployment -->|build + deploy| B
+    C3:::deployment -->|stores state| D
+    style F fill:#E3F2FD,stroke:#1565C0
+    style B fill:#FFF3E0,stroke:#EF6C00
+    style D fill:#E8F5E9,stroke:#2E7D32
+    style M fill:#F3E5F5,stroke:#7B1FA2
+    style T fill:#FAFAFA,stroke:#616161
+    style C1 fill:#FFEBEE,stroke:#C62828
+    style C2 fill:#FFEBEE,stroke:#C62828
+    style C3 fill:#FFEBEE,stroke:#C62828
+```
 
-**Backend** (FastAPI, Vercel Hobby `bom1`): root `→ 307 → /api/health` (200 JSON); MCP `/mcp` with 8 tools + bearer auth; deterministic rules agent (`TWIGGY_LLM_ENABLED=0`); `dataset.py` provides 120 restaurants / 3,000 dishes.
+**Frontend** (React + Vite): UI + `order_status` SSE listener; proxies `/api` and `/mcp` to backend.
+
+**Backend** (FastAPI, Vercel `bom1`): root `→ 307 → /api/health` (200 JSON); MCP `/mcp` with 8 tools + bearer auth; deterministic rules (`TWIGGY_LLM_ENABLED=0`); dataset: 120 restaurants / 3,000 dishes.
 
 **Database** (Turso free, Mumbai `aws-ap-south-1`): group `twiggy`, DB `twiggy-genie`. Env `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` in Vercel. Falls back to local SQLite (`instance/twiggy.sqlite3`, gitignored).
 
 **MCP server** (Streamable HTTP, `stateless_http + json_response`): 8 typed tools with schemas. Per-user bearer auth (`401` missing/invalid, `403` bad `Origin`). Public HTTPS at `https://twiggy-genie-api-delta.vercel.app/mcp`.
 
-**Tests & evaluation**: 37 unit/integration tests; M6 eval suite: 40/40 intents, 0/115 violations, $0.00 cost. Eval token via `POST /api/eval/token`.
+**Tests & evaluation**: 37 unit/integration tests; M6 eval: 40/40 intents, 0/115 violations, $0.00 cost. Eval token via `POST /api/eval/token`.
 
 **Deployment** (Vercel Hobby + Turso free, card-free): live through 31 Jan 2027. Frontend `twiggy-genie-psi.vercel.app`, backend origin redirects `GET / → 307 → /api/health`.
+```
+
 
 ## Architecture
 
