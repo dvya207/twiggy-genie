@@ -14,14 +14,14 @@ Twiggy Genie is a food discovery and ordering app built for the AccioJob India A
 | Service | Live URL / platform |
 |---|---|
 | Web app | https://twiggy-geniee-psi.vercel.app |
-| Backend API | https://twiggy-genie-api-delta.vercel.app |
+| Backend API (root redirects to health) | https://twiggy-genie-api-delta.vercel.app |
 | Health check | https://twiggy-genie-api-delta.vercel.app/api/health |
 | MCP server (Streamable HTTP) | https://twiggy-genie-api-delta.vercel.app/mcp |
 | Frontend hosting | Vercel Hobby project `twiggy-genie-food`, connected to `dvya207/twiggy-geniee` (`main`) |
 | Backend hosting | Vercel Hobby Python/FastAPI project `twiggy-genie-api`, region `bom1` (Mumbai), built from the `backend-deploy` branch snapshot |
 | Database | Turso free plan, managed SQLite-compatible libSQL database in `aws-ap-south-1` (Mumbai), accessed over HTTPS with the `libsql` driver |
 
-The backend origin itself (`https://twiggy-genie-api-delta.vercel.app/`) intentionally returns `404` because the backend is an API service with no root page. Use the health check (`/api/health`) and the MCP endpoint (`/mcp`) instead.
+The backend origin root (`https://twiggy-genie-api-delta.vercel.app/`) redirects to the health check (`/api/health`); the MCP endpoint is at `/mcp`.
 
 This is a **$0, no-card, always-on deployment**. Vercel Hobby hosts the frontend and the Python serverless backend; Turso stores accounts, sessions, carts, confirmations, orders, and chat context durably outside any laptop. The production backend runs the deterministic rules agent (`TWIGGY_LLM_ENABLED=0`), so it makes no LLM calls and has no API-key cost. No trial, paid plan, payment details, or paid persistent disk is used. Because these are free tiers there is no paid uptime SLA, but the app has no dependency on the local machine or on the demo Cloudflare tunnel; those local scripts are only a fallback for demos.
 
