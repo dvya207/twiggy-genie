@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "buildCommand": "npm run build:vercel",
-  "outputDirectory": "dist"
+  "framework": "fastapi",
+  "functions": {
+    "main.py": {
+      "maxDuration": 300
+    }
+  }
 }
