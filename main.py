@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 APP_DIR = Path(__file__).resolve().parent
@@ -564,6 +564,11 @@ app = FastAPI(title="Twiggy Genie Commerce API", version="1.0.0", lifespan=lifes
 app.add_middleware(CORSMiddleware, allow_origins=env_origins("TWIGGY_CORS_ORIGINS", DEFAULT_CORS_ORIGINS),
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 fastmcp_server = None
+
+
+@app.get("/", include_in_schema=False)
+def root_redirect() -> RedirectResponse:
+    return RedirectResponse("/api/health", status_code=307)
 
 
 @app.get("/api/health")
