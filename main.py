@@ -55,6 +55,18 @@ ALLERGEN_ALIASES = {
     "almond": "tree_nut", "almonds": "tree_nut", "cashew": "tree_nut", "cashews": "tree_nut",
     "soybean": "soy", "soya": "soy", "egg white": "egg", "eggs": "egg",
 }
+DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+DEFAULT_MCP_ALLOWED_ORIGINS = DEFAULT_CORS_ORIGINS + ",http://localhost:8000,http://127.0.0.1:8000"
+
+
+def env_origins(name: str, default: str) -> list[str]:
+    """Parse a comma-separated origin allowlist, trimming spaces and trailing slashes."""
+    raw = os.environ.get(name, default)
+    return list(dict.fromkeys(
+        origin.strip().rstrip("/")
+        for origin in raw.split(",")
+        if origin.strip()
+    ))
 
 
 def now_ts() -> float:
@@ -511,7 +523,7 @@ async def lifespan(application: FastAPI):
 
 
 app = FastAPI(title="Twiggy Genie Commerce API", version="1.0.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("TWIGGY_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
+app.add_middleware(CORSMiddleware, allow_origins=env_origins("TWIGGY_CORS_ORIGINS", DEFAULT_CORS_ORIGINS),
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 fastmcp_server = None
 
@@ -531,10 +543,11 @@ def health_alias() -> dict[str, Any]:
 
 def _auth_cookie_options(request: Request, *, delete: bool = False) -> dict[str, Any]:
     """Secure cross-site cookie when served over HTTPS (e.g. Vercel frontend + tunnel API)."""
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     secure = (
         request.url.scheme == "https"
-        or request.headers.get("x-forwarded-proto") == "https"
-        or os.environ.get("TWIGGY_COOKIE_SECURE") == "1"
+        or forwarded_proto == "https"
+        or os.environ.get("TWIGGY_COOKIE_SECURE", "").strip().lower() in {"1", "true", "yes", "on"}
     )
     options: dict[str, Any] = {
         "httponly": True,
@@ -572,8 +585,9 @@ def get_or_create_agent_token(request: Request, response: Response):
 @app.middleware("http")
 async def validate_mcp_origin(request: Request, call_next):
     if request.url.path.rstrip("/") == "/mcp" and request.headers.get("origin"):
-        allowed = set(os.environ.get("TWIGGY_MCP_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000").split(","))
-        if request.headers["origin"] not in allowed:
+        allowed = set(env_origins("TWIGGY_MCP_ALLOWED_ORIGINS", DEFAULT_MCP_ALLOWED_ORIGINS))
+        origin = request.headers["origin"].strip().rstrip("/")
+        if origin not in allowed:
             return JSONResponse({"error": "Origin not allowed"}, status_code=403)
     return await call_next(request)
 
@@ -1128,8 +1142,8 @@ def mcp_error(request_id: Any, code: int, message: str) -> dict[str, Any]:
 async def mcp_endpoint(request: Request, user: dict[str, Any] = Depends(current_user)) -> JSONResponse:
     origin = request.headers.get("origin")
     if origin:
-        allowed = set(os.environ.get("TWIGGY_MCP_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000").split(","))
-        if origin not in allowed:
+        allowed = set(env_origins("TWIGGY_MCP_ALLOWED_ORIGINS", DEFAULT_MCP_ALLOWED_ORIGINS))
+        if origin.strip().rstrip("/") not in allowed:
             return JSONResponse({"error": "Origin not allowed"}, status_code=403)
     try:
         payload = await request.json()

@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -436,6 +437,27 @@ class TwiggyWorkflowTests(unittest.TestCase):
         self.assertEqual(forbidden.status_code, 403)
         for restaurant in main.RESTAURANTS:
             self.assertNotIn("\u200b", main.sanitized_restaurant(restaurant)["description"])
+
+    def test_split_deploy_origin_allowlist_and_cross_site_cookie(self):
+        with patch.dict(os.environ, {"TWIGGY_CORS_ORIGINS": " https://twiggy.vercel.app/ , https://api.trycloudflare.com,, "}, clear=False):
+            self.assertEqual(
+                main.env_origins("TWIGGY_CORS_ORIGINS", main.DEFAULT_CORS_ORIGINS),
+                ["https://twiggy.vercel.app", "https://api.trycloudflare.com"],
+            )
+        with patch.dict(os.environ, {"TWIGGY_MCP_ALLOWED_ORIGINS": "https://twiggy.vercel.app, https://api.trycloudflare.com/"}, clear=False):
+            allowed = self.client.post("/mcp", headers={**self.headers, "Origin": "https://twiggy.vercel.app", "Accept": "application/json, text/event-stream"}, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            self.assertEqual(allowed.status_code, 200, allowed.text)
+            forbidden = self.client.post("/mcp", headers={**self.headers, "Origin": "https://attacker.invalid"}, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            self.assertEqual(forbidden.status_code, 403)
+        signup = self.client.post("/api/auth/signup", headers={"x-forwarded-proto": "https, http"}, json={
+            "email": "split-deploy@example.com", "password": "Password123", "city": "Bengaluru",
+            "address": "City centre, Bengaluru", "diet": "veg", "allergens": [], "budget": 500,
+        })
+        self.assertEqual(signup.status_code, 200, signup.text)
+        cookie = signup.headers["set-cookie"].lower()
+        self.assertIn("secure", cookie)
+        self.assertIn("samesite=none", cookie)
+        self.assertIn("httponly", cookie)
 
 
 if __name__ == "__main__":

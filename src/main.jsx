@@ -4,6 +4,16 @@ import { ArrowDown, ArrowRight, ArrowUpDown, ArrowUpRight, Check, ChevronDown, C
 import './styles.css';
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
+const SPLIT_DEPLOY = Boolean(API_BASE);
+const SESSION_KEY = 'twiggy_session_token';
+const readStoredToken = () => {
+  if (!SPLIT_DEPLOY) return '';
+  try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; }
+};
+const storeToken = (value) => {
+  if (!SPLIT_DEPLOY) return;
+  try { value ? localStorage.setItem(SESSION_KEY, value) : localStorage.removeItem(SESSION_KEY); } catch { /* storage unavailable */ }
+};
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
 const GUEST_PROFILE = { city: 'Bengaluru', address: 'City centre, Bengaluru', diet: 'veg', allergens: [], budget: 500 };
 const DIETS = [
@@ -271,15 +281,22 @@ function App() {
   useEffect(() => {
     let active = true;
     (async () => {
+      const stored = readStoredToken();
       try {
-        const response = await fetch(`${API_BASE}/api/auth/session`, { credentials: 'include' });
+        const response = await fetch(`${API_BASE}/api/auth/session`, {
+          credentials: 'include',
+          headers: stored ? { Authorization: `Bearer ${stored}` } : {},
+        });
         if (response.ok) {
           const data = await response.json();
           if (active && data.token && data.profile?.email) {
             setToken(data.token);
+            storeToken(data.token);
             setProfile(prev => ({ ...GUEST_PROFILE, ...prev, ...data.profile }));
             setAllergenText((data.profile.allergens || []).join(', '));
           }
+        } else if (stored) {
+          storeToken('');
         }
       } catch { /* stay on the account gate */ }
       finally { if (active) setAuthReady(true); }
@@ -491,6 +508,7 @@ function App() {
         return;
       }
       setToken(data.token);
+      storeToken(data.token);
       window.scrollTo(0, 0);
       setProfile(prev => ({ ...GUEST_PROFILE, ...prev, ...data.user, allergens: data.user.allergens || [] }));
       setAllergenText((data.user.allergens || []).join(', '));
@@ -541,6 +559,7 @@ function App() {
   async function signOut() {
     try { await request('/api/auth/logout', { method: 'POST' }); } catch { /* clear local state regardless */ }
     if (statusSourceRef.current) statusSourceRef.current.close();
+    storeToken('');
     setToken('');
     setProfile(GUEST_PROFILE);
     setRestaurants([]);

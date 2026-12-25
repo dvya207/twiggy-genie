@@ -97,6 +97,51 @@ Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'
 
 Because the quick-tunnel URL changes on restart, run `Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'` after any tunnel/PC restart and use the new URL printed by the script.
 
+## Deploy Vercel frontend + free persistent backend (no card)
+
+This all-free split deployment uses **Vercel Hobby** for the static React frontend and a **free Cloudflare quick tunnel** to the local FastAPI backend. SQLite stays on your local disk (`instance/twiggy.sqlite3` by default), so accounts, carts and orders survive tunnel restarts and Vercel redeployments. No paid plan, card, trial, or managed database is required. Trade-offs: your computer must stay online, the quick-tunnel URL changes whenever the tunnel restarts, and quick tunnels have no uptime guarantee.
+
+1. **Start the backend and tunnel.** Put your future Vercel production origin in `TWIGGY_FRONTEND_ORIGINS` so CORS and `/mcp` accept the browser requests from Vercel.
+
+   Linux/macOS:
+   ```sh
+   export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"
+   export TWIGGY_FRONTEND_ORIGINS="https://<your-project>.vercel.app"
+   ./start_free_tunnel.sh
+   ```
+
+   Windows PowerShell:
+   ```powershell
+   $env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
+   $env:TWIGGY_FRONTEND_ORIGINS = 'https://<your-project>.vercel.app'
+   .\start_free_tunnel.ps1
+   ```
+
+   To start it automatically at logon, pass the paths/origins as task arguments because scheduled tasks do not inherit the current shell's environment variables:
+   ```powershell
+   $script = 'C:\path\to\twiggy-genie-main\start_free_tunnel.ps1'
+   $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -DatasetDir `"C:\path\to\twiggy_genie_v1`" -FrontendOrigins `"https://<your-project>.vercel.app`""
+   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
+   Register-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel' -Action $action -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force
+   Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'
+   ```
+
+   The script prints the current `https://<tunnel>.trycloudflare.com` URL. Only exact origins are allowed; add each Vercel preview/deployment origin you use to `TWIGGY_FRONTEND_ORIGINS` (or use only the stable production domain). Do not use `*`.
+
+2. **Import this repository in Vercel.** Use the Vite framework preset. `vercel.json` runs `npm run build:vercel`, which refuses to build unless `VITE_API_BASE` is a public HTTPS origin. Add this project environment variable and redeploy:
+
+   | Vercel variable | Value |
+   |---|---|
+   | `VITE_API_BASE` | `https://<tunnel>.trycloudflare.com` (printed by the backend script, no trailing slash) |
+
+   Vite bakes `VITE_API_BASE` into the static bundle at build time. Whenever the tunnel URL changes, update the Vercel variable and redeploy the frontend.
+
+3. **Verify the split flow.** Check the backend health URL (`https://<tunnel>.trycloudflare.com/api/health`), then sign up and sign in on the Vercel URL, add a dish, place an order, reload the page, and confirm the session stays signed in. Over HTTPS the backend sets a `Secure; SameSite=None; HttpOnly` cookie for cross-site requests, and split mode also keeps the bearer token in the browser as a fallback when a browser blocks third-party cookies. Signing out clears both. If the backend is behind a proxy that does not send `X-Forwarded-Proto: https`, set `TWIGGY_COOKIE_SECURE=1` on the backend.
+
+4. **Keep data longer.** Back up `instance/twiggy.sqlite3` (or the path in `TWIGGY_DB_PATH`) with a file copy while the backend is stopped, or use `sqlite3 instance/twiggy.sqlite3 ".backup 'twiggy-backup.sqlite3'"`. Keep the SQLite deployment to one backend instance; do not point multiple processes at the same file. `TWIGGY_DATA_DIR` is read-only input data and `TWIGGY_DB_PATH` is the durable state.
+
+5. **Free-of-cost check.** Vercel Hobby is free for a static frontend and does not require a card. Cloudflare quick tunnels need no account, card, or expiry date (only the local machine staying online). Local SQLite has no storage fee and persists across restarts. **Render's free web service has an ephemeral filesystem and no persistent disk**, so SQLite is erased on restart, spin-down, or redeploy; persistent disks are paid. Railway may place new accounts on a trial or require payment details, so do not add a card there for this all-free path.
+
 ## Deploy on Railway without migrating SQLite
 
 The Docker image can run as one Railway service: FastAPI serves the built React app and `/mcp`, while a Railway volume preserves SQLite. The app remains single-instance; do not add replicas. Railway's Free plan includes $5/month of resource usage, and new accounts may begin on a trial. **Before deploying, check Railway's Billing page and do not continue if your account is on a trial or asks for payment details.** Never add a card for this deployment. The app code does not deploy or change your Railway billing plan.
@@ -126,7 +171,7 @@ The Docker image can run as one Railway service: FastAPI serves the built React 
 4. Generate a Railway public domain and set both origin variables above to its exact HTTPS origin. Configure the service health check to `/api/health`; Railway injects `PORT`, which the Docker image now uses. The public MCP URL is `https://<your-railway-domain>/mcp`.
 5. Test health, signup/login, a cart/order flow, then restart or redeploy and confirm the SQLite state remains on the volume. Test the MCP endpoint from the external client you plan to use.
 
-The generated Railway domain provides HTTPS, so Vercel and Caddy are not needed for this single-service setup. If you enable Railway's Serverless setting, expect idle sleep and a wake-up delay. A Free service can stop when it exhausts its monthly included usage; persistent volume data is separate from the running container.
+The generated Railway domain provides HTTPS, so Vercel and Caddy are not needed for this single-service setup. If you use Vercel only for the frontend instead, set `VITE_API_BASE=https://<your-railway-domain>` on Vercel and include both the Railway domain and the exact Vercel origin in `TWIGGY_CORS_ORIGINS` and `TWIGGY_MCP_ALLOWED_ORIGINS`. If you enable Railway's Serverless setting, expect idle sleep and a wake-up delay. A Free service can stop when it exhausts its monthly included usage; persistent volume data is separate from the running container. For a strictly no-card path, use the free tunnel deployment above instead.
 
 ## Test and evaluate
 
@@ -198,6 +243,6 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. Keep the dataset, SQLite file, and API keys out of GitHub. The backend test suite currently contains 35 tests.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. Keep the dataset, SQLite file, and API keys out of GitHub. The backend test suite currently contains 36 tests.
 
 **Developed by [@dvya207](https://github.com/dvya207)**

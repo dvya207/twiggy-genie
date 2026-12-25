@@ -236,6 +236,10 @@ For **MVP/Testing** (like now):
 - Back-end: Hashed token in TOKENS table
 - Expiry: 30 days from creation
 - Used for: All API requests (Authorization header)
+- Cross-origin split deploy (Vercel frontend + tunnel backend): the cookie is
+  Secure + SameSite=None, and the browser also keeps the bearer token as a
+  localStorage fallback because some browsers block third-party cookies.
+  Local same-origin development uses only the HttpOnly cookie.
 ```
 
 ### Password Security

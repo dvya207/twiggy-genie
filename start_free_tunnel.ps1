@@ -2,14 +2,26 @@
 # Cloudflare quick tunnel. The tunnel URL changes on every restart; this
 # script reads the current URL and configures CORS/MCP origins accordingly.
 param(
-    [string]$DatasetDir = 'C:\Users\Administrator\Documents\GitHub\twiggy_genie_v1',
-    [string]$AppDir = 'C:\Users\Administrator\Documents\GitHub\twiggy-genie-main',
-    [string]$LogDir = 'C:\Users\Administrator\AppData\Local\Temp\opencode'
+    [string]$DatasetDir = '',
+    [string]$AppDir = '',
+    [string]$FrontendOrigins = '',
+    [string]$LogDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $AppDir) { $AppDir = $PSScriptRoot }
+if (-not $LogDir) { $LogDir = Join-Path $env:TEMP 'opencode' }
+if (-not $DatasetDir) {
+    $DatasetDir = if ($env:TWIGGY_DATA_DIR) { $env:TWIGGY_DATA_DIR } else { 'C:\Users\Administrator\Documents\GitHub\twiggy_genie_v1' }
+}
+if ($FrontendOrigins) { $env:TWIGGY_FRONTEND_ORIGINS = $FrontendOrigins }
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 $cloudflared = Join-Path $env:LOCALAPPDATA 'twiggy-genie\bin\cloudflared.exe'
+if (-not (Test-Path $cloudflared)) {
+    $cloudflaredCommand = Get-Command cloudflared.exe -ErrorAction SilentlyContinue
+    if ($cloudflaredCommand) { $cloudflared = $cloudflaredCommand.Source }
+}
+if (-not (Test-Path $cloudflared)) { throw "cloudflared.exe not found at $cloudflared or on PATH. Install the free Cloudflare tunnel client first." }
 $python = Join-Path $AppDir '.venv\Scripts\python.exe'
 $cfLog = Join-Path $LogDir 'cloudflared.log'
 $cfErr = Join-Path $LogDir 'cloudflared.err.log'
