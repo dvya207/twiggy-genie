@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import os
@@ -105,6 +106,25 @@ class TwiggyWorkflowTests(unittest.TestCase):
         self.assertEqual(tracked["id"], order["order_id"])
         cancelled = self.mcp("cancel_order", {"order_id": order["order_id"]})["structuredContent"]
         self.assertEqual(cancelled["status"], "CANCELLED")
+
+    def test_delivered_order_rejects_cancel_and_stream_emits_named_event(self):
+        self.mcp("add_to_cart", {"dish_id": "D0001"})
+        preview = self.mcp("preview_order")["structuredContent"]
+        order = self.mcp("place_order", {"confirmation_id": preview["confirmation_id"]})["structuredContent"]
+
+        async def first_stream_chunk():
+            response = await main.order_stream(order["order_id"], main.resolve_user(self.token))
+            return await anext(response.body_iterator)
+
+        self.assertIn("event: order_status", asyncio.run(first_stream_chunk()))
+
+        placed_at = main.now_ts()
+        with patch.object(main, "now_ts", return_value=placed_at + 151):
+            tracked = self.mcp("track_order", {"order_id": order["order_id"]})["structuredContent"]
+            self.assertEqual(tracked["status"], "DELIVERED")
+            denied = self.mcp("cancel_order", {"order_id": order["order_id"]})
+            self.assertTrue(denied["isError"])
+            self.assertIn("DELIVERED", denied["structuredContent"]["error"])
 
     def test_authenticated_mcp_alternative_to_successful_order_journey(self):
         self.city = "Delhi"

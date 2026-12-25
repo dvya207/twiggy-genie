@@ -219,6 +219,6 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. The seed JSON files live in `data/` for reproducible deployment; keep database credentials, local SQLite files, and API keys out of GitHub. The backend test suite currently contains 36 tests.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. The seed JSON files live in `data/` for reproducible deployment; keep database credentials, local SQLite files, and API keys out of GitHub. The backend test suite currently contains 37 tests.
 
 **Developed by [@dvya207](https://github.com/dvya207)**

@@ -19,7 +19,7 @@ _Updated 2026-12-25. Live deployment: frontend https://twiggy-geniee-psi.vercel.
 |----|-------------|--------|----------|
 | G1 | Streaming replies in the Genie UI with readable tool-call trace | Verified live endpoint + locally | `POST /api/agent/stream` SSE emits `status`, `tool`, `token`, `done`; React UI renders streamed reply and tool trace. Live production SSE verified `tool`/`token`/`done` events. |
 | G2 | Preference memory from past orders | Verified live endpoint + locally | Persisted order history powers `preference_memory()`, `/api/suggestions`, and "what is my usual order?" replies. Live `/api/suggestions` returned context/memory payload; local tests cover the memory behavior. |
-| G3 | Live order-status tracking pushed into chat via SSE | Verified live endpoint + locally | `GET /api/orders/{order_id}/stream` emits `order_status` SSE events with status and remaining ETA; ownership enforced. Live production stream emitted a `PLACED` event after order placement. |
+| G3 | Live order-status tracking pushed into chat via SSE | Verified live endpoint + locally | `GET /api/orders/{order_id}/stream` emits named `order_status` SSE events with status and remaining ETA; ownership enforced. The React client subscribes with `addEventListener('order_status', ...)` so the status panel and cancel button update live. Live production stream emitted a `PLACED` event; the simulator reaches `DELIVERED` after 150 seconds, after which cancel is rejected and hidden. |
 
 ## Bonus features
 
@@ -30,7 +30,7 @@ _Updated 2026-12-25. Live deployment: frontend https://twiggy-geniee-psi.vercel.
 
 ## Tests, build, and deployment
 
-- Backend: `python -m unittest discover -s tests` → **36 tests pass** (2026-12-25, including Turso adapter code path imported safely).
+- Backend: `python -m unittest discover -s tests` → **37 tests pass** (2026-12-25, including Turso adapter code path and order-stream/cancel-window regression).
 - Frontend: `npm run build` → production build succeeds.
 - M6 eval: `python evals/run_m6_evals.py --limit 40 --data-dir data --output evals/latest-report.json`.
 - Seed data: supplied `restaurants.json`, `dishes.json`, and `intents.json` are bundled read-only under `data/`; `TWIGGY_DATA_DIR` remains an optional external override.

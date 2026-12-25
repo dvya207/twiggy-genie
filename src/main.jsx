@@ -332,7 +332,7 @@ function App() {
     if (statusSourceRef.current) statusSourceRef.current.close();
     const src = new EventSource(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}/stream?token=${encodeURIComponent(token)}`);
     statusSourceRef.current = src;
-    src.onmessage = (event) => {
+    const handleStatus = (event) => {
       try {
         const data = JSON.parse(event.data);
         setOrderStatus(data);
@@ -345,6 +345,9 @@ function App() {
         if (data.status === 'DELIVERED' || data.status === 'CANCELLED') { src.close(); loadSuggestions(); }
       } catch {}
     };
+    // The backend emits named SSE events (`event: order_status`), which do not trigger onmessage.
+    src.addEventListener('order_status', handleStatus);
+    src.onmessage = handleStatus;
     src.onerror = () => { src.close(); };
   }
 
@@ -389,16 +392,29 @@ function App() {
   }
 
   async function cancelOrder() {
-    if (!orderStatus?.order_id) return;
+    const orderId = orderStatus?.order_id;
+    if (!orderId) return;
     try {
       setBusy(true);
-      await mcp('cancel_order', { order_id: orderStatus.order_id });
+      await mcp('cancel_order', { order_id: orderId });
       setOrderStatus(null);
       if (statusSourceRef.current) statusSourceRef.current.close();
-      setMessages(items => [...items, { role: 'genie', text: `Order ${orderStatus.order_id} has been cancelled.` }]);
+      setMessages(items => [...items, { role: 'genie', text: `Order ${orderId} has been cancelled.` }]);
       setNotice(`Order cancelled`);
       loadSuggestions();
-    } catch (error) { setNotice(error.message); }
+    } catch (error) {
+      const message = error?.message || 'Could not cancel order';
+      setNotice(message);
+      setMessages(items => [...items, { role: 'genie', text: `I couldn't cancel order ${orderId}: ${message}` }]);
+      // Re-sync the panel so an already-delivered order shows its true state and hides Cancel.
+      try {
+        const latest = await request(`/api/orders/${encodeURIComponent(orderId)}`);
+        setOrderStatus(latest);
+        if (latest.status === 'DELIVERED' || latest.status === 'CANCELLED') {
+          if (statusSourceRef.current) statusSourceRef.current.close();
+        }
+      } catch { /* keep the current panel if refresh fails */ }
+    }
     finally { setBusy(false); }
   }
 

@@ -38,6 +38,7 @@ The PDF presents Next.js/TypeScript + Postgres as the recommended path, then exp
 - Live MCP checks: official FastMCP client and raw JSON-RPC over public HTTPS completed tools/list (8) and add → preview → place → track → cancel; `/mcp` with forbidden origin returned `403`; CORS preflight from the frontend origin returned `200` with credentials allowed.
 - Persistence check: data in Turso was visible across separate Vercel serverless requests; direct Turso queries confirmed tables persisted. Test users and orders were deleted after verification. Local demo tunnel processes were stopped, and health/frontend remained `200`.
 - Free-tier check: Vercel projects run under `interviewapp` on Hobby; Turso plan shows `starter` free quota, overages disabled, 0 B used before final tests; no payment details were entered.
+- Follow-up fix (2026-12-25): the UI previously used `EventSource.onmessage`, which ignores named `order_status` SSE events, leaving the status panel stuck on PLACED while the backend correctly simulated DELIVERED after 150 seconds and rejected cancellation. The React client now subscribes with `addEventListener('order_status', ...)`; failed cancel clicks re-sync via `GET /api/orders/{id}` and report the reason. Regression test added for the named event and delivered-order cancel rejection (suite now 37 tests).
 
 ## Desktop/mobile UI check
 
