@@ -7,21 +7,25 @@
 ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white)
 ![MCP](https://img.shields.io/badge/Model_Context_Protocol-Tools-7B61A8)
 
+## About
+
 Twiggy Genie is a food discovery and ordering app built for the AccioJob India AI Open Round 2 assignment. Users can order through the web chat or connect an AI assistant to its Model Context Protocol (MCP) server.
+
+| Service | Live URL |
+|---|---|
+| Web app | https://twiggy-geniee-psi.vercel.app |
+| Backend API | https://twiggy-genie-api-delta.vercel.app |
+| Health check | https://twiggy-genie-api-delta.vercel.app/api/health |
+
+The backend origin root (`https://twiggy-genie-api-delta.vercel.app/`) redirects to the health check (`/api/health`).
 
 ## Live deployment
 
 | Service | Live URL / platform |
 |---|---|
-| Web app | https://twiggy-geniee-psi.vercel.app |
-| Backend API (root redirects to health) | https://twiggy-genie-api-delta.vercel.app |
-| Health check | https://twiggy-genie-api-delta.vercel.app/api/health |
-| MCP server (Streamable HTTP) | https://twiggy-genie-api-delta.vercel.app/mcp |
 | Frontend hosting | Vercel Hobby project `twiggy-genie-food`, connected to `dvya207/twiggy-geniee` (`main`) |
 | Backend hosting | Vercel Hobby Python/FastAPI project `twiggy-genie-api`, region `bom1` (Mumbai), built from the `backend-deploy` branch snapshot |
 | Database | Turso free plan, managed SQLite-compatible libSQL database in `aws-ap-south-1` (Mumbai), accessed over HTTPS with the `libsql` driver |
-
-The backend origin root (`https://twiggy-genie-api-delta.vercel.app/`) redirects to the health check (`/api/health`); the MCP endpoint is at `/mcp`.
 
 This is a **$0, no-card, always-on deployment**. Vercel Hobby hosts the frontend and the Python serverless backend; Turso stores accounts, sessions, carts, confirmations, orders, and chat context durably outside any laptop. The production backend runs the deterministic rules agent (`TWIGGY_LLM_ENABLED=0`), so it makes no LLM calls and has no API-key cost. No trial, paid plan, payment details, or paid persistent disk is used. Because these are free tiers there is no paid uptime SLA, but the app has no dependency on the local machine or on the demo Cloudflare tunnel; those local scripts are only a fallback for demos.
 
