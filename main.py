@@ -30,21 +30,16 @@ try:
 except Exception:
     pass
 
-try:
-    import turso_serverless
-except ImportError:  # Local SQLite deployments do not need the remote driver.
-    turso_serverless = None
-
 from dataset import DATA_DIR, load_dishes, load_intents, load_restaurants
+from remote_db import IntegrityError as RemoteIntegrityError
+from remote_db import connect as connect_remote_db
 TURSO_DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "").strip()
 TURSO_AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
 REMOTE_DB = bool(TURSO_DATABASE_URL)
 DB_PATH = Path(os.environ.get("TWIGGY_DB_PATH", APP_DIR / "instance" / "twiggy.sqlite3")).expanduser()
 if not DB_PATH.is_absolute():
     DB_PATH = (APP_DIR / DB_PATH).resolve()
-INTEGRITY_ERRORS: tuple[type[Exception], ...] = (sqlite3.IntegrityError,)
-if turso_serverless is not None:
-    INTEGRITY_ERRORS += (turso_serverless.IntegrityError,)
+INTEGRITY_ERRORS: tuple[type[Exception], ...] = (sqlite3.IntegrityError, RemoteIntegrityError)
 RESTAURANTS = load_restaurants()
 DISHES = load_dishes()
 INTENTS = load_intents()
@@ -135,10 +130,7 @@ SCHEMA_STATEMENTS = (
 @contextmanager
 def db():
     if REMOTE_DB:
-        if turso_serverless is None:
-            raise RuntimeError("turso_serverless is required when TURSO_DATABASE_URL is configured")
-        conn = turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN or None)
-        conn.row_factory = turso_serverless.Row
+        conn = connect_remote_db(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN or None)
         try:
             yield conn
             conn.commit()
