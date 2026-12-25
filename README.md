@@ -9,6 +9,22 @@
 
 Twiggy Genie is a food discovery and ordering app built for the AccioJob India AI Open Round 2 assignment. Users can order through the web chat or connect an AI assistant to its Model Context Protocol (MCP) server.
 
+## Live deployment
+
+| Service | Live URL / platform |
+|---|---|
+| Web app | https://twiggy-geniee-psi.vercel.app |
+| Backend API | https://twiggy-genie-api-delta.vercel.app |
+| Health check | https://twiggy-genie-api-delta.vercel.app/api/health |
+| MCP server (Streamable HTTP) | https://twiggy-genie-api-delta.vercel.app/mcp |
+| Frontend hosting | Vercel Hobby project `twiggy-genie-food`, connected to `dvya207/twiggy-geniee` (`main`) |
+| Backend hosting | Vercel Hobby Python/FastAPI project `twiggy-genie-api`, region `bom1` (Mumbai), built from the `backend-deploy` branch snapshot |
+| Database | Turso free plan, managed SQLite-compatible libSQL database in `aws-ap-south-1` (Mumbai), accessed over HTTPS with the `libsql` driver |
+
+This is a **$0, no-card, always-on deployment**. Vercel Hobby hosts the frontend and the Python serverless backend; Turso stores accounts, sessions, carts, confirmations, orders, and chat context durably outside any laptop. The production backend runs the deterministic rules agent (`TWIGGY_LLM_ENABLED=0`), so it makes no LLM calls and has no API-key cost. No trial, paid plan, payment details, or paid persistent disk is used. Because these are free tiers there is no paid uptime SLA, but the app has no dependency on the local machine or on the demo Cloudflare tunnel; those local scripts are only a fallback for demos.
+
+Verified live on 2026-12-25: frontend `200`, health `200` (120 restaurants, 3,000 dishes, 40 intents, `agent: rules`), account signup/session/logout, profile update, suggestions, streaming agent SSE, order stream SSE, and a full MCP lifecycle with the official `fastmcp` client over public HTTPS. The production database is driven by Turso across separate serverless requests, and test accounts/orders were removed after verification.
+
 ## Assignment requirements
 
 | Requirement | What Twiggy Genie provides |
@@ -22,21 +38,20 @@ Twiggy Genie is a food discovery and ordering app built for the AccioJob India A
 | **G1–G3 — Good-to-have** | Streaming replies with a readable tool trace, preference memory, and live order-status updates. |
 | **Bonus** | Rules-based Hinglish ordering and time/weather-aware food suggestions. |
 
-The backend uses Python, FastAPI, SQLite, and FastMCP; the web app uses React and Vite. Optional LLM chat supports Groq through `GROQ_API_KEY`. The local session and checked-in evaluation report use the deterministic rules agent; Groq was not used for those runs. SQLite supports this single-instance setup; a multi-instance deployment should use shared transactional storage.
+The backend uses Python, FastAPI, SQLite-compatible storage, and FastMCP; the web app uses React and Vite. Locally, data is stored in SQLite (`instance/twiggy.sqlite3`) unless `TURSO_DATABASE_URL` is set, in which case the backend uses the remote Turso database through `remote_db.py` and the `libsql` driver. Optional LLM chat supports Groq through `GROQ_API_KEY`; the deployment and checked-in evaluation report use the deterministic rules agent, and Groq was not used for them.
 
 ## Run locally
 
-You need Python 3.12+, Node.js 20+, and npm. Keep the provided dataset in its original folder; it must contain `restaurants.json`, `dishes.json`, and `intents.json`.
+You need Python 3.12+, Node.js 20+, and npm. The supplied seed JSON files (`restaurants.json`, `dishes.json`, `intents.json`) are bundled read-only under `data/`, so the app starts without extra dataset setup. Set `TWIGGY_DATA_DIR` if you want to point to a different copy of the dataset.
 
 ### Windows PowerShell
 
-Run from the repository folder. Replace the example dataset path with its actual location:
+Run from the repository folder:
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm install
-$env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
 .\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -46,7 +61,7 @@ Leave the API running. In a second PowerShell window, change to the repository f
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (usually `http://127.0.0.1:5173`). Check API health at `http://127.0.0.1:8000/api/health`. Set `TWIGGY_DATA_DIR` again in any PowerShell window where you restart the API.
+Open the Vite URL printed in the terminal (usually `http://127.0.0.1:5173`). Check API health at `http://127.0.0.1:8000/api/health`. To use an external dataset copy, set `$env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'` in the PowerShell window where you start the API.
 
 ### macOS / Linux
 
@@ -56,142 +71,103 @@ From the repository folder:
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 npm install
-export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"
 .venv/bin/python -m uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-In another terminal, run `npm run dev` from the repository folder and open the URL it prints. Vite proxies `/api` and `/mcp` to the API.
+In another terminal, run `npm run dev` from the repository folder and open the URL it prints. Vite proxies `/api` and `/mcp` to the API. Set `export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"` before starting the API only if you want to override the bundled `data/` files.
 
-## Local database
+## Local database and remote Turso
 
-Application data is stored in SQLite at `instance/twiggy.sqlite3` by default. It contains user profiles, hashed session tokens, carts, confirmations, orders, and chat context. The supplied JSON files are the separate, read-only restaurant and dish dataset. The database is not displayed in the webpage.
+By default, application data is stored in SQLite at `instance/twiggy.sqlite3`. It contains user profiles, hashed session tokens, carts, confirmations, orders, and chat context. The JSON files under `data/` are the separate, read-only restaurant and dish dataset. The database is not displayed in the webpage.
 
 To inspect a local database for a demo, open `instance\twiggy.sqlite3` in [DB Browser for SQLite](https://sqlitebrowser.org/dl/), select **Browse Data**, and choose the `orders` table. Place a test order first if the table is empty. Do not share the database file, `users` table, or `tokens` table: these may contain personal details and authentication data. The local `instance/` folder and `.env` are gitignored.
 
-## Free HTTPS without expiration (Cloudflare quick tunnel)
+For the deployed backend, set both environment variables below; the backend then uses Turso for every request and does not read or write a local SQLite file. Tables and indexes are created automatically at startup with `CREATE TABLE IF NOT EXISTS`.
 
-This option needs **no card, no paid plan, and no 30-day trial**. It exposes the API and built React app running on your own machine over HTTPS via `cloudflared`. Trade-offs: the URL changes whenever the tunnel restarts, your machine must stay online, and account-less quick tunnels have no uptime guarantee. For a fixed URL through 31 Jan 2027 at zero cost, point a free dynamic DNS name (for example DuckDNS) at your machine and serve it with Caddy on ports 80/443 (requires router port forwarding).
-
-```powershell
-# 1. Start FastAPI with the original read-only dataset and the tunnel origin allowed
-$env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
-$env:TWIGGY_LLM_ENABLED = '0'
-$env:TWIGGY_CORS_ORIGINS = 'https://<your-tunnel>.trycloudflare.com'
-$env:TWIGGY_MCP_ALLOWED_ORIGINS = 'https://<your-tunnel>.trycloudflare.com'
-.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
-
-# 2. In another terminal, start the free tunnel
-cloudflared.exe tunnel --url http://127.0.0.1:8000 --no-autoupdate
+```sh
+export TURSO_DATABASE_URL="libsql://twiggy-genie-divyajain.aws-ap-south-1.turso.io"
+export TURSO_AUTH_TOKEN="<database-token>"
 ```
 
-Set `TWIGGY_CORS_ORIGINS` / `TWIGGY_MCP_ALLOWED_ORIGINS` to the URL printed by `cloudflared` and restart the API once. Verify `https://<your-tunnel>.trycloudflare.com/api/health`, `POST /api/eval/token`, and `POST /mcp`. Never add a paid LLM key to a public deployment unless you intend to use it; the deterministic rules agent needs no key.
+Keep the token only in local untracked `.env` files or Vercel environment variables; never commit it.
 
-For Windows, `start_free_tunnel.ps1` automates all of this: it reuses a running `cloudflared` tunnel (or starts one), reads the current `trycloudflare.com` URL from its log, and starts/restarts the API with that origin allowed. Register it as a logon task so the app comes back after a reboot:
+## How the always-on free deployment is configured
 
-```powershell
-$script = 'C:\path\to\twiggy-genie-main\start_free_tunnel.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
-Register-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel' -Action $action -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force
-Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'
+### Backend (`twiggy-genie-api`)
+
+The backend Vercel project is built from the backend-only `backend-deploy` branch. That branch contains `main.py`, `dataset.py`, `llm_agent.py`, `remote_db.py`, `requirements.txt`, `data/{restaurants,dishes,intents}.json`, `.python-version` (`3.12`), and a FastAPI `vercel.json`:
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": ["bom1"],
+  "functions": { "main.py": { "maxDuration": 300 } }
+}
 ```
 
-Because the quick-tunnel URL changes on restart, run `Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'` after any tunnel/PC restart and use the new URL printed by the script.
+Production environment variables for `interviewapp/twiggy-genie-api`:
 
-## Deploy Vercel frontend + free persistent backend (no card)
+| Variable | Value / purpose |
+|---|---|
+| `TURSO_DATABASE_URL` | `libsql://twiggy-genie-divyajain.aws-ap-south-1.turso.io` |
+| `TURSO_AUTH_TOKEN` | Turso database token (secret) |
+| `TWIGGY_CORS_ORIGINS` | Exact comma-separated origins: `https://twiggy-geniee-psi.vercel.app`, the preview origin, and local Vite origins |
+| `TWIGGY_MCP_ALLOWED_ORIGINS` | Exact comma-separated MCP/browser origins, including the production frontend, preview origin, and local inspector/dev origins |
+| `TWIGGY_LLM_ENABLED` | `0` (deterministic rules agent, zero LLM cost) |
+| `TWIGGY_COOKIE_SECURE` | `1` (emits `Secure; SameSite=None; HttpOnly` session cookie) |
 
-This all-free split deployment uses **Vercel Hobby** for the static React frontend and a **free Cloudflare quick tunnel** to the local FastAPI backend. SQLite stays on your local disk (`instance/twiggy.sqlite3` by default), so accounts, carts and orders survive tunnel restarts and Vercel redeployments. No paid plan, card, trial, or managed database is required. Trade-offs: your computer must stay online, the quick-tunnel URL changes whenever the tunnel restarts, and quick tunnels have no uptime guarantee.
+`/mcp` uses FastMCP stateless Streamable HTTP with JSON responses, so it works across serverless instances. Requests with a disallowed `Origin` header are rejected with `403`.
 
-1. **Start the backend and tunnel.** Put your future Vercel production origin in `TWIGGY_FRONTEND_ORIGINS` so CORS and `/mcp` accept the browser requests from Vercel.
+### Frontend (`twiggy-genie-food`)
 
-   Linux/macOS:
+The Vercel Vite project builds from the repository root. Its production and preview environment has:
+
+| Variable | Value |
+|---|---|
+| `VITE_API_BASE` | `https://twiggy-genie-api-delta.vercel.app` |
+
+`scripts/vercel-build.mjs` refuses to build unless `VITE_API_BASE` is a public HTTPS origin. Vite bakes the value into the static bundle, so redeploy the frontend after changing it.
+
+### Redeploying / recreating your own free copy
+
+1. **Create the free database** (no card):
    ```sh
-   export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"
-   export TWIGGY_FRONTEND_ORIGINS="https://<your-project>.vercel.app"
-   ./start_free_tunnel.sh
+   turso auth signup   # or: turso auth login
+   turso group create twiggy --location aws-ap-south-1 --wait
+   turso db create twiggy-genie --group twiggy --wait
+   turso db tokens create twiggy-genie
    ```
+   Use the `libsql://...` URL from `turso db show twiggy-genie` and the printed token. Keep the free plan and leave overages disabled.
+2. **Create the backend Vercel project** from the `backend-deploy` branch with the FastAPI preset, then set the six environment variables in the table above. Deploy with `vercel --prod` (or connect the project to the branch).
+3. **Create the frontend Vercel project** from the repository root with the Vite preset, set `VITE_API_BASE` to the backend project's stable HTTPS origin, and deploy.
+4. **Verify:** `GET /api/health`, sign up/sign in on the frontend, add a dish, place an order, reload to confirm the session persists, and call `/mcp` with an `Authorization: Bearer <token>` header from an MCP client. Test a forbidden `Origin` on `/mcp` and confirm `403`.
 
-   Windows PowerShell:
-   ```powershell
-   $env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
-   $env:TWIGGY_FRONTEND_ORIGINS = 'https://<your-project>.vercel.app'
-   .\start_free_tunnel.ps1
-   ```
+Cost check: Vercel Hobby is free and card-free for both the static frontend and Python serverless functions. Turso's free plan is card-free; the account quota shows 5 GB storage, 500M rows read, 10M rows written per month, 100 databases, and overages disabled. This assignment's usage is a tiny fraction of that, no paid LLM key is configured, and there is no paid disk or trial. **Render's free web service has an ephemeral filesystem and no persistent disk**, and persistent disks are paid, so it is not used for SQLite storage.
 
-   To start it automatically at logon, pass the paths/origins as task arguments because scheduled tasks do not inherit the current shell's environment variables:
-   ```powershell
-   $script = 'C:\path\to\twiggy-genie-main\start_free_tunnel.ps1'
-   $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -DatasetDir `"C:\path\to\twiggy_genie_v1`" -FrontendOrigins `"https://<your-project>.vercel.app`""
-   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
-   Register-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel' -Action $action -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force
-   Start-ScheduledTask -TaskName 'TwiggyGenieFreeTunnel'
-   ```
+### Optional local tunnel and Railway fallbacks (not the active deployment)
 
-   The script prints the current `https://<tunnel>.trycloudflare.com` URL. Only exact origins are allowed; add each Vercel preview/deployment origin you use to `TWIGGY_FRONTEND_ORIGINS` (or use only the stable production domain). Do not use `*`.
-
-2. **Import this repository in Vercel.** Use the Vite framework preset. `vercel.json` runs `npm run build:vercel`, which refuses to build unless `VITE_API_BASE` is a public HTTPS origin. Add this project environment variable and redeploy:
-
-   | Vercel variable | Value |
-   |---|---|
-   | `VITE_API_BASE` | `https://<tunnel>.trycloudflare.com` (printed by the backend script, no trailing slash) |
-
-   Vite bakes `VITE_API_BASE` into the static bundle at build time. Whenever the tunnel URL changes, update the Vercel variable and redeploy the frontend.
-
-3. **Verify the split flow.** Check the backend health URL (`https://<tunnel>.trycloudflare.com/api/health`), then sign up and sign in on the Vercel URL, add a dish, place an order, reload the page, and confirm the session stays signed in. Over HTTPS the backend sets a `Secure; SameSite=None; HttpOnly` cookie for cross-site requests, and split mode also keeps the bearer token in the browser as a fallback when a browser blocks third-party cookies. Signing out clears both. If the backend is behind a proxy that does not send `X-Forwarded-Proto: https`, set `TWIGGY_COOKIE_SECURE=1` on the backend.
-
-4. **Keep data longer.** Back up `instance/twiggy.sqlite3` (or the path in `TWIGGY_DB_PATH`) with a file copy while the backend is stopped, or use `sqlite3 instance/twiggy.sqlite3 ".backup 'twiggy-backup.sqlite3'"`. Keep the SQLite deployment to one backend instance; do not point multiple processes at the same file. `TWIGGY_DATA_DIR` is read-only input data and `TWIGGY_DB_PATH` is the durable state.
-
-5. **Free-of-cost check.** Vercel Hobby is free for a static frontend and does not require a card. Cloudflare quick tunnels need no account, card, or expiry date (only the local machine staying online). Local SQLite has no storage fee and persists across restarts. **Render's free web service has an ephemeral filesystem and no persistent disk**, so SQLite is erased on restart, spin-down, or redeploy; persistent disks are paid. Railway may place new accounts on a trial or require payment details, so do not add a card there for this all-free path.
-
-## Deploy on Railway without migrating SQLite
-
-The Docker image can run as one Railway service: FastAPI serves the built React app and `/mcp`, while a Railway volume preserves SQLite. The app remains single-instance; do not add replicas. Railway's Free plan includes $5/month of resource usage, and new accounts may begin on a trial. **Before deploying, check Railway's Billing page and do not continue if your account is on a trial or asks for payment details.** Never add a card for this deployment. The app code does not deploy or change your Railway billing plan.
-
-1. In Railway, create a project and deploy this GitHub repository as a Docker service. Railway will use the root `Dockerfile`.
-2. Attach one volume to the service at `/var/lib/twiggy`. Set these service variables:
-
-   | Variable | Value |
-   |---|---|
-   | `RAILWAY_RUN_UID` | `0` |
-   | `TWIGGY_DB_PATH` | `/var/lib/twiggy/twiggy.sqlite3` |
-   | `TWIGGY_DATA_DIR` | `/var/lib/twiggy/data` |
-   | `TWIGGY_CORS_ORIGINS` | `https://<your-railway-domain>` |
-   | `TWIGGY_MCP_ALLOWED_ORIGINS` | `https://<your-railway-domain>` |
-
-   The entrypoint uses root only to prepare the mounted database directory, then drops privileges to the `twiggy` user before starting FastAPI. Add any MCP client's documented Origin to `TWIGGY_MCP_ALLOWED_ORIGINS` if that client sends one; do not use `*`.
-3. Keep the original dataset outside this public repository. From the repository folder, link the Railway CLI to your project, then in PowerShell set the path to the folder containing `restaurants.json`, `dishes.json`, and `intents.json`. Upload each file to the attached volume:
-
-   ```powershell
-   $env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
-   railway volume files --volume <volume-id> upload "$env:TWIGGY_DATA_DIR\restaurants.json" /data/restaurants.json
-   railway volume files --volume <volume-id> upload "$env:TWIGGY_DATA_DIR\dishes.json" /data/dishes.json
-   railway volume files --volume <volume-id> upload "$env:TWIGGY_DATA_DIR\intents.json" /data/intents.json
-   ```
-
-   The volume's `/data` folder appears to the app as `/var/lib/twiggy/data`. Railway's [volume file commands](https://docs.railway.com/cli/volume) support these uploads. Upload the dataset before expecting the service to pass its health check; the source files are required at application startup. If the first deployment fails because the files are missing, upload them and redeploy.
-4. Generate a Railway public domain and set both origin variables above to its exact HTTPS origin. Configure the service health check to `/api/health`; Railway injects `PORT`, which the Docker image now uses. The public MCP URL is `https://<your-railway-domain>/mcp`.
-5. Test health, signup/login, a cart/order flow, then restart or redeploy and confirm the SQLite state remains on the volume. Test the MCP endpoint from the external client you plan to use.
-
-The generated Railway domain provides HTTPS, so Vercel and Caddy are not needed for this single-service setup. If you use Vercel only for the frontend instead, set `VITE_API_BASE=https://<your-railway-domain>` on Vercel and include both the Railway domain and the exact Vercel origin in `TWIGGY_CORS_ORIGINS` and `TWIGGY_MCP_ALLOWED_ORIGINS`. If you enable Railway's Serverless setting, expect idle sleep and a wake-up delay. A Free service can stop when it exhausts its monthly included usage; persistent volume data is separate from the running container. For a strictly no-card path, use the free tunnel deployment above instead.
+- `start_free_tunnel.sh` / `start_free_tunnel.ps1` can expose a local FastAPI instance over a temporary Cloudflare quick tunnel for demos. It requires the local computer to stay online, the URL changes on restart, and it is **not** used by the live production frontend or backend. If you test a tunnel, point a separate preview/local frontend at it rather than changing the production `VITE_API_BASE`.
+- A single-service Railway deployment is possible using the root `Dockerfile` and a Railway volume for SQLite, but new accounts may be placed on a trial or require payment details. Check billing first and do not add a card. If you use one service instead of Vercel + Turso, set `TWIGGY_CORS_ORIGINS` and `TWIGGY_MCP_ALLOWED_ORIGINS` to that service's exact HTTPS origin and optionally set `VITE_API_BASE` on a Vercel frontend to its origin. Local and Vercel runs use the bundled `data/` files automatically; the root Dockerfile/Compose path still expects the dataset mounted read-only via `TWIGGY_DATA_DIR` (or uploaded to the Railway volume), so keep that mount/upload when using the Docker fallback.
 
 ## Test and evaluate
 
-Run the backend tests and build the frontend:
+Run the backend tests and build the frontend (the bundled `data/` files are used automatically unless `TWIGGY_DATA_DIR` is set):
 
 ```powershell
-$env:TWIGGY_DATA_DIR = 'C:\path\to\twiggy_genie_v1'
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 npm run build
 ```
 
-Run the supplied-intent evaluation:
+On macOS/Linux, use `.venv/bin/python` in place of the Windows Python path. Run the supplied-intent evaluation:
 
 ```powershell
-.\.venv\Scripts\python.exe evals\run_m6_evals.py --limit 40 --data-dir $env:TWIGGY_DATA_DIR --output evals\latest-report.json
+.\.venv\Scripts\python.exe evals\run_m6_evals.py --limit 40 --data-dir data --output evals\latest-report.json
 ```
 
-On macOS/Linux, use `export TWIGGY_DATA_DIR="/absolute/path/to/twiggy_genie_v1"` and `.venv/bin/python` in place of the Windows Python path. The evaluation creates isolated test users and exercises authenticated REST, agent, and MCP flows.
+The evaluation creates isolated test users and exercises authenticated REST, agent, and MCP flows.
 
-### Latest local evaluation
+### Latest evaluation
 
 The checked-in evaluation report records this rule-based run:
 
@@ -211,17 +187,17 @@ During conversational testing, a Jain-profile request for “Mysore Masala Dosa�
 
 ## Evaluation token and MCP
 
-The evaluator endpoint creates a fresh isolated test user. Send the returned token as a bearer token when calling protected REST routes or MCP:
+The evaluator endpoint creates a fresh isolated test user. Send the returned token as a bearer token when calling protected REST routes or MCP. Against the live deployment:
 
 ```sh
-curl -sS -X POST http://127.0.0.1:8000/api/eval/token \
+curl -sS -X POST https://twiggy-genie-api-delta.vercel.app/api/eval/token \
   -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
-The response contains `{"token":"..."}`. Supported diets are `veg`, `jain`, `eggetarian`, and `nonveg`.
+Locally, use `http://127.0.0.1:8000/api/eval/token` instead. The response contains `{"token":"..."}`. Supported diets are `veg`, `jain`, `eggetarian`, and `nonveg`.
 
-The local MCP endpoint is `http://127.0.0.1:8000/mcp` and uses Streamable HTTP. Its eight tools are:
+The production MCP endpoint is `https://twiggy-genie-api-delta.vercel.app/mcp` (local: `http://127.0.0.1:8000/mcp`). It uses Streamable HTTP and exposes eight tools:
 
 `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 
@@ -231,7 +207,7 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 {
   "mcpServers": {
     "twiggy-genie": {
-      "url": "http://127.0.0.1:8000/mcp",
+      "url": "https://twiggy-genie-api-delta.vercel.app/mcp",
       "transport": "streamable-http",
       "headers": {
         "Authorization": "Bearer YOUR_TOKEN_HERE"
@@ -243,6 +219,6 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. Keep the dataset, SQLite file, and API keys out of GitHub. The backend test suite currently contains 36 tests.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. The seed JSON files live in `data/` for reproducible deployment; keep database credentials, local SQLite files, and API keys out of GitHub. The backend test suite currently contains 36 tests.
 
 **Developed by [@dvya207](https://github.com/dvya207)**

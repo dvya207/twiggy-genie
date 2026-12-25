@@ -16,7 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY dataset.py main.py docker_entrypoint.py ./
+COPY dataset.py main.py llm_agent.py remote_db.py docker_entrypoint.py ./
 COPY --from=frontend /build/dist ./dist
 RUN groupadd --gid ${APP_GID} twiggy && useradd --uid ${APP_UID} --gid twiggy --no-create-home --home-dir /app twiggy \
     && mkdir -p /var/lib/twiggy /app/data \

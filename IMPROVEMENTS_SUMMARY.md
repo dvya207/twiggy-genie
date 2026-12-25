@@ -10,6 +10,6 @@
 
 ## Current verification
 
-- Backend tests: `python -m unittest discover -s tests` → 33 passing (2026-12-23).
+- Backend tests at the time of this historical note: `python -m unittest discover -s tests` → 33 passing (2026-12-23); current suite is 36 passing.
 - M6 rule-based eval: 40/40 intents, 0/115 constraint violations, 32.27 average tool calls, p50 702.3 ms, p95 1204.0 ms, $0.00 estimated LLM cost.
-- No public deployment exists yet; bonus/G1–G3 are locally verified only.
+- At the time of this 2026-12-23 note no public deployment existed; the app is now live on Vercel Hobby + Turso. See `README.md`, `COMPLIANCE_AUDIT.md`, and `REQUIREMENTS_CHECKLIST.md` for current status.

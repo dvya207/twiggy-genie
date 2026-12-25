@@ -6,7 +6,7 @@ if (!raw) {
   console.error(
     'VITE_API_BASE is required for the split Vercel deployment.\n' +
     'Set it in Vercel Project Settings -> Environment Variables to your public HTTPS backend origin, ' +
-    'for example https://<tunnel-name>.trycloudflare.com, then redeploy.'
+    'for example https://twiggy-genie-api-delta.vercel.app, then redeploy.'
   );
   process.exit(1);
 }
