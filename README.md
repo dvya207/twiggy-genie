@@ -146,6 +146,20 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 }
 ```
 
+## Project structure (brief)
+
+**Frontend** (React + Vite, `twiggy-genie-food`): UI + SSE `order_status` listener; proxies `/api` and `/mcp` to the backend.
+
+**Backend** (FastAPI, Vercel Hobby `bom1`): root `→ 307 → /api/health` (200 JSON); MCP `/mcp` with 8 tools + bearer auth; deterministic rules agent (`TWIGGY_LLM_ENABLED=0`); `dataset.py` provides 120 restaurants / 3,000 dishes.
+
+**Database** (Turso free, Mumbai `aws-ap-south-1`): group `twiggy`, DB `twiggy-genie`. Env `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` in Vercel. Falls back to local SQLite (`instance/twiggy.sqlite3`, gitignored).
+
+**MCP server** (Streamable HTTP, `stateless_http + json_response`): 8 typed tools with schemas. Per-user bearer auth (`401` missing/invalid, `403` bad `Origin`). Public HTTPS at `https://twiggy-genie-api-delta.vercel.app/mcp`.
+
+**Tests & evaluation**: 37 unit/integration tests; M6 eval suite: 40/40 intents, 0/115 violations, $0.00 cost. Eval token via `POST /api/eval/token`.
+
+**Deployment** (Vercel Hobby + Turso free, card-free): live through 31 Jan 2027. Frontend `twiggy-genie-psi.vercel.app`, backend origin redirects `GET / → 307 → /api/health`.
+
 ## Architecture
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. The seed JSON files live in `data/` for reproducible deployment; keep database credentials, local SQLite files, and API keys out of GitHub.
