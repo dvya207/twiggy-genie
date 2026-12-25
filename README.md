@@ -146,37 +146,11 @@ Example Claude Desktop server entry (replace the token; never commit a real toke
 }
 ```
 
-## Project structure (high-contrast diagram)
+## Architecture
 
-```mermaid
-graph TD
-    %% Nodes with bold, distinct colors
-    F[Frontend]:::frontend -->|proxies /api, /mcp| B[Backend]
-    B[Backend]:::backend -->|reads/writes, 8 tools| D[Database]
-    B -->|bearer auth| M[MCP server]
-    B -->|eval token POST| T[Tests / eval]
-    C1[Vercel]:::deployment -->|build + deploy| F
-    C2[Vercel]:::deployment -->|build + deploy| B
-    C3[Turso]:::deployment -->|stores state| D
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model, ETA calculation, order-confirmation flow, guardrails, and injection defenses. The seed JSON files live in `data/` for reproducible deployment; keep database credentials, local SQLite files, and API keys out of GitHub.
 
-    %% High-contrast color classes
-    class frontend  fill:#1976d2,stroke:#0d47a1,color:#fff;
-    class backend   fill:#ff9800,stroke:#e65100,color:#fff;
-    class database  fill:#4caf50,stroke:#2e7d32,color:#fff;
-    class mcp       fill:#9c27b0,stroke:#4a148c,color:#fff;
-    class tests     fill:#ffc107,stroke:#f57f17,color:#000;
-    class deployment fill:#777777,stroke:#616161,color:#fff;
-```
-
-| Layer | One-line |
-|---|---|
-| **Frontend** (React + Vite) | UI + `order_status` SSE listener; proxies `/api` and `/mcp` |
-| **Backend** (FastAPI, Vercel `bom1`) | root `→ 307 → /api/health` (200 JSON); MCP `/mcp` with 8 tools + bearer auth; deterministic rules (`TWIGGY_LLM_ENABLED=0`) |
-| **Database** (Turso free, Mumbai) | group `twiggy`, DB `twiggy-genie`. Env `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`. Falls back to local SQLite (gitignored) |
-| **MCP server** (Streamable HTTP) | 8 typed tools with schemas. Per-user bearer auth (`401`/`403`). Public HTTPS at `https://twiggy-genie-api-delta.vercel.app/mcp` |
-| **Tests & evaluation** | 37 tests; M6 eval: 40/40 intents, 0/115 violations, $0.00 cost. Eval token via `POST /api/eval/token` |
-| **Deployment** (Vercel Hobby + Turso free) | card-free; live through 31 Jan 2027. Frontend `twiggy-genie-psi.vercel.app`, backend origin redirects `GET / → 307 → /api/health` |
-```
+**Developed by [@dvya207](https://github.com/dvya207)**
 
 
 ## Architecture
